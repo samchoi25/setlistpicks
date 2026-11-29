@@ -153,6 +153,14 @@ export const MIGRATIONS = [
   // outright rather than tracked. Drops the column on any database that
   // still has it from before.
   'ALTER TABLE members DROP COLUMN left_at',
+  // A guest-made all-day event's candidate dates, as a JSON array of ISO
+  // 'YYYY-MM-DD' strings (see shared/festivals/all-day.js). NULL for every
+  // other group: their days come from the festival definition.
+  'ALTER TABLE groups  ADD COLUMN event_dates TEXT',
+  // SHA-256 of the secret handed to whoever created a guest-made all-day
+  // event, which lets them delete it (see deleteEvent in groups.js). Only
+  // the hash is kept: the database can't be used to delete anyone's event.
+  'ALTER TABLE groups  ADD COLUMN creator_token_hash TEXT',
 ];
 
 /*

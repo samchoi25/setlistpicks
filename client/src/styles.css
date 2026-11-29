@@ -386,6 +386,11 @@ button.brand-title-option:hover {
   color: var(--btn-primary);
   font-weight: 700;
 }
+/* Deleting a guest-made all-day event — only its creator sees this. */
+.brand-title-option.is-danger {
+  color: var(--danger);
+  font-weight: 700;
+}
 .brand-title-count {
   font-weight: 600;
   color: var(--ink-soft);
@@ -665,6 +670,152 @@ button.brand-title-option:hover {
   height: auto;
   min-height: 44px;
   justify-content: center;
+}
+
+/* ─── Calendar (allDay events) ───────────────────────────────────────
+   Each day is the thing voted on — see shared/festival.js allDay and
+   CalendarGrid.jsx. Seven equal columns, Sunday first; dates around the run
+   that aren't part of it are faint placeholders so the weekdays line up.
+   Cells reuse .show-block, so the Want/Must See wash works unchanged. */
+.calendar-grid {
+  display: grid;
+  /* First column: the week markers' margin (see CalendarGrid.jsx). */
+  grid-template-columns: 18px repeat(7, minmax(0, 1fr));
+  gap: var(--space-1-5);
+  max-width: 980px;
+  margin: 0 auto;
+}
+.calendar-weekday {
+  text-align: center;
+  font-weight: 800;
+  font-size: var(--text-xs);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  padding-bottom: var(--space-1);
+}
+/* Weekday headings that pick their whole column. */
+.calendar-weekday.is-bulk {
+  font-family: inherit;
+  background: none;
+  border: none;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  padding-top: var(--space-1);
+}
+.calendar-weekday.is-bulk:hover,
+.calendar-weekday.is-bulk:focus-visible,
+.calendar-weekday.is-active {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  outline: none;
+}
+/* The margin marker for a week row: a short rule that grows into a full
+   bracket alongside the row while hovered. */
+.calendar-week-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 1px 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.calendar-week-marker.is-empty {
+  cursor: default;
+}
+.calendar-week-tick {
+  display: block;
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink-soft) 40%, transparent);
+  transition: height 0.15s ease, background 0.15s ease;
+}
+.calendar-week-marker:hover .calendar-week-tick,
+.calendar-week-marker:focus-visible .calendar-week-tick,
+.calendar-week-marker.is-active .calendar-week-tick {
+  height: 100%;
+  background: var(--ink);
+}
+.calendar-week-marker:focus-visible {
+  outline: none;
+}
+.calendar-weekday.is-bulk:disabled,
+.calendar-week-marker:disabled {
+  cursor: progress;
+}
+/* Where the calendar skips weeks with no event days in them. */
+.calendar-gap {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  font-weight: 800;
+  font-size: var(--text-xs);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.calendar-gap::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--rule);
+}
+.calendar-gap-dots {
+  font-size: var(--text-md);
+  letter-spacing: 0;
+}
+/* The days a hovered marker or heading would pick. */
+.calendar .show-block.calendar-day.is-highlighted {
+  background: color-mix(in srgb, var(--btn-primary) 55%, white);
+}
+
+.calendar-blank {
+  min-height: 96px;
+  padding: 5px 7px;
+  font-weight: 700;
+  font-size: var(--text-md);
+  color: color-mix(in srgb, var(--ink-soft) 45%, transparent);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-xs);
+  margin: 1px 2px;
+}
+.calendar .show-block.calendar-day {
+  background: var(--btn-primary);
+  height: auto;
+  min-height: 96px;
+  min-width: 0;
+}
+.calendar-date {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-weight: 800;
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+.calendar-month {
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.calendar-label {
+  margin-top: var(--space-1);
+  font-weight: 700;
+  font-size: var(--text-xs);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+/* Room for voters in the cell's own flow, like an untimed lineup block. */
+.calendar-day .group-votes {
+  position: static;
+  margin-top: auto;
+  padding-top: var(--space-2);
+  max-width: 100%;
 }
 
 /* ─── Stage column headers ────────────────────────────────────────── */
@@ -1821,6 +1972,42 @@ input[type="text"].is-tight {
     font-size: var(--text-3xs);
   }
 
+  /* A phone fits seven ~45px columns: dates and voter icons, no names. */
+  .calendar-grid {
+    grid-template-columns: 12px repeat(7, minmax(0, 1fr));
+    gap: var(--space-0-5);
+  }
+  .calendar-week-tick {
+    width: 3px;
+  }
+  .calendar-weekday {
+    font-size: var(--text-3xs);
+    letter-spacing: 0.02em;
+  }
+  .calendar-blank,
+  .calendar .show-block.calendar-day {
+    min-height: 64px;
+    padding: 3px 4px;
+    margin: 0;
+  }
+  .calendar-blank {
+    font-size: var(--text-xs);
+  }
+  .calendar-date {
+    font-size: var(--text-sm);
+    flex-wrap: wrap;
+    gap: 0 2px;
+  }
+  .calendar-month {
+    font-size: var(--text-3xs);
+  }
+  .calendar-label {
+    font-size: var(--text-3xs);
+  }
+  .calendar-day .gv-name {
+    display: none;
+  }
+
   .day-heading .day-name {
     font-size: var(--text-xl);
   }
@@ -2320,4 +2507,229 @@ input[type="text"].is-tight {
   letter-spacing: 0.06em;
   background: var(--btn-primary);
   color: var(--on-color);
+}
+
+/* ─── Landing: way in to guest-made all-day events ─────────────────── */
+.landing-plan {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.12s ease;
+}
+.landing-plan:hover {
+  border-color: var(--ink);
+  border-style: solid;
+}
+.landing-plan-title {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--text-xl);
+  line-height: 1.15;
+}
+.landing-plan-text {
+  color: var(--ink-soft);
+}
+.landing-plan-cta {
+  font-weight: 800;
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ─── All-day event setup (EventSetupView.jsx) ─────────────────────── */
+.event-setup {
+  max-width: 560px;
+}
+.event-setup-card {
+  gap: var(--space-4);
+}
+.event-setup-title {
+  margin: 0 0 var(--space-1-5);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: var(--text-2xl);
+  line-height: 1.1;
+}
+.event-setup-lede {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+.event-setup-field,
+.event-setup-picker {
+  display: grid;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.event-setup-label {
+  font-weight: 800;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-soft);
+}
+/* A sideways-scrolling strip of month names; the chosen one is filled. */
+.month-strip {
+  display: flex;
+  gap: var(--space-1-5);
+  overflow-x: auto;
+  padding: 2px 0 var(--space-1);
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+.month-chip {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.month-chip:hover {
+  border-color: var(--ink);
+}
+.month-chip.is-current {
+  background: var(--btn-primary);
+  border-color: var(--btn-primary);
+  color: var(--paper);
+}
+.month-chip-year {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  opacity: 0.75;
+}
+.month-chip-dot {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--must-wash);
+}
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.month-nav-title {
+  font-weight: 800;
+  font-size: var(--text-lg);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.month-nav-title em {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: none;
+  color: var(--ink-soft);
+}
+.month-nav-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink);
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.month-nav-btn:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.month-nav-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.setup-grid {
+  display: grid;
+  /* First column: the week markers' margin, as in .calendar-grid. */
+  grid-template-columns: 18px repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+/* A date is a toggle here: outlined when it's out, filled when it's in. */
+.setup-day {
+  aspect-ratio: 1;
+  min-height: 36px;
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--text-md);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.setup-day:hover:not(:disabled) {
+  border-color: var(--btn-primary);
+}
+.setup-day.is-today {
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--btn-primary) 60%, transparent);
+}
+.setup-day.is-picked {
+  background: var(--btn-primary);
+  border-color: var(--btn-primary);
+  color: var(--paper);
+}
+/* The dates a hovered marker or heading covers — the same lighter blue as
+   the voting calendar's highlight, a step lighter again on a picked date. */
+.setup-day.is-highlighted {
+  background: color-mix(in srgb, var(--btn-primary) 30%, var(--paper));
+  border-color: color-mix(in srgb, var(--btn-primary) 45%, transparent);
+}
+.setup-day.is-picked.is-highlighted {
+  background: color-mix(in srgb, var(--btn-primary) 55%, white);
+  border-color: transparent;
+}
+.setup-day:disabled {
+  color: color-mix(in srgb, var(--ink-soft) 40%, transparent);
+  background: transparent;
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.event-setup-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font-weight: 700;
+}
+.event-setup-summary .link-button {
+  margin-left: auto;
+}
+.event-setup-field input.is-missing {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 25%, transparent);
+}
+.event-setup-message {
+  margin: 0;
+  font-weight: 600;
+  color: var(--warn);
+}
+.event-setup-resume {
+  text-align: center;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+@media (max-width: 640px) {
+  .setup-grid {
+    grid-template-columns: 12px repeat(7, minmax(0, 1fr));
+    gap: var(--space-0-5);
+  }
 }

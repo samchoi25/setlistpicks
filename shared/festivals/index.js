@@ -42,6 +42,7 @@ import welcomeToRockville2027 from './welcome-to-rockville-2027.js';
 import sonicTemple2027 from './sonic-temple-2027.js';
 import primaveraSound2027 from './primavera-sound-2027.js';
 import lucky13 from './lucky-13.js';
+import allDay from './all-day.js';
 import sharedArtistLinks from './artist-links.js';
 
 const DEFINITIONS = [
@@ -53,7 +54,7 @@ const DEFINITIONS = [
   coachella2027Week1, coachella2027Week2,
   bigEars2027, stagecoach2027, welcomeToRockville2027, sonicTemple2027,
   primaveraSound2027,
-  lucky13,
+  lucky13, allDay,
 ];
 
 // A slug must never be mistakable for a group code, which is exactly 10
@@ -101,7 +102,7 @@ function validate(def) {
   if (def.websocketsEnabled !== undefined && typeof def.websocketsEnabled !== 'boolean') {
     throw new Error(`${slug}: websocketsEnabled must be a boolean`);
   }
-  for (const flag of ['userSets', 'secretVotes', 'unlisted', 'snow', 'photos', 'photosAnytime', 'gridPerDay']) {
+  for (const flag of ['userSets', 'secretVotes', 'unlisted', 'snow', 'photos', 'photosAnytime', 'gridPerDay', 'allDay', 'customDays']) {
     if (def[flag] !== undefined && typeof def[flag] !== 'boolean') {
       throw new Error(`${slug}: ${flag} must be a boolean`);
     }

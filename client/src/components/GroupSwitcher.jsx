@@ -1,9 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useFestival } from '../festival-context.jsx';
 import { hasFestivalEnded } from '../../../shared/festival.js';
-import { getGroupHistory } from '../storage.js';
-import { groupUrlPath } from '../../../shared/routes.js';
+import {
+  getGroupHistory, getCreatorToken, clearCreatorToken, clearIdentity, clearActiveGroup,
+  removeGroupFromHistory,
+} from '../storage.js';
+import { api } from '../api.js';
+import { toast } from '../toast.js';
+import { groupUrlPath, festivalPath } from '../../../shared/routes.js';
 import CreateGroupModal from './CreateGroupModal.jsx';
+import Modal from './Modal.jsx';
+import Button from './Button.jsx';
+
+// Same "navigate from outside the router" trick as CreateGroupModal.
+function navigateTo(path) {
+  history.pushState({}, '', path);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
 
 function ChevronIcon() {
   return (
@@ -35,6 +48,32 @@ export default function GroupSwitcher({ groupId, groupName, memberCount, disable
   const festival = useFestival();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Only the browser that created a guest-made all-day event holds its
+  // secret, so only its creator is offered the delete.
+  const creatorToken = festival.customDays ? getCreatorToken(groupId) : null;
+
+  async function deleteEvent() {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await api.deleteGroup(groupId, creatorToken);
+    } catch (e) {
+      // Already gone is as good as deleted; anything else stops here.
+      if (e.status !== 404) {
+        setDeleting(false);
+        toast(e.offline ? 'You’re offline — deleting needs a connection.' : `Couldn’t delete it: ${e.message}`);
+        return;
+      }
+    }
+    clearCreatorToken(groupId);
+    clearIdentity(groupId);
+    clearActiveGroup(festival.slug);
+    removeGroupFromHistory(festival.slug, groupId);
+    toast(`Deleted “${groupName}”.`);
+    navigateTo(festivalPath(festival.slug));
+  }
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -86,16 +125,53 @@ export default function GroupSwitcher({ groupId, groupName, memberCount, disable
           {!hasFestivalEnded(festival) && !festival.userSets && (
             <>
               <div className="brand-title-divider" />
+              {/* A guest-made all-day event needs its dates picked, which the
+                  setup page does — the crew-name modal can't. */}
+              {festival.customDays ? (
+                <a href={festivalPath(festival.slug)} className="brand-title-option create"
+                  onClick={() => setOpen(false)}>
+                  + Plan another event
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="brand-title-option create"
+                  onClick={() => { setOpen(false); setCreating(true); }}
+                >
+                  + Create group
+                </button>
+              )}
+            </>
+          )}
+          {creatorToken && (
+            <>
+              <div className="brand-title-divider" />
               <button
                 type="button"
-                className="brand-title-option create"
-                onClick={() => { setOpen(false); setCreating(true); }}
+                className="brand-title-option is-danger"
+                onClick={() => { setOpen(false); setConfirmingDelete(true); }}
               >
-                + Create group
+                Delete event
               </button>
             </>
           )}
         </div>
+      )}
+      {confirmingDelete && (
+        <Modal onClose={() => !deleting && setConfirmingDelete(false)} label="Delete this event?"
+          className="modal-card" backdropClassName="is-centered">
+          <div className="modal-title">Delete “{groupName}”?</div>
+          <p className="modal-lede">
+            This removes the event and everyone&rsquo;s votes for good. Anyone with the link
+            will find it gone. This can&rsquo;t be undone.
+          </p>
+          <div className="modal-actions">
+            <Button variant="danger" disabled={deleting} onClick={deleteEvent}>
+              {deleting ? 'Deleting…' : 'Delete event'}
+            </Button>
+            <Button variant="ghost" disabled={deleting} onClick={() => setConfirmingDelete(false)}>Cancel</Button>
+          </div>
+        </Modal>
       )}
       {creating && (
         <CreateGroupModal festivalSlug={festival.slug} onClose={() => setCreating(false)} />

@@ -71,7 +71,7 @@ export default function NamePrompt({ groupId, member, memberDisplayName, groupNa
         </ul>
       ) : (
         <ul className="modal-list">
-          <li>Save the shows you want to see</li>
+          <li>{festival.allDay ? 'Mark the days that work for you' : 'Save the shows you want to see'}</li>
           <li>Share a link with your crew</li>
           <li>See what the group decides on</li>
         </ul>

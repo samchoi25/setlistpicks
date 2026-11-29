@@ -108,6 +108,16 @@ export default function LandingView() {
         </ul>
       </header>
 
+      {/* Guest-made all-day events (shared/festivals/all-day.js) — not a
+          festival, so they get their own way in rather than a list row. */}
+      <a href="/all-day" className="landing-plan">
+        <span className="landing-plan-title">Planning something else?</span>
+        <span className="landing-plan-text">
+          Pick a few possible days and let your crew vote on which one works.
+        </span>
+        <span className="landing-plan-cta">Plan an all-day event →</span>
+      </a>
+
       <section className="landing-festivals" aria-labelledby="landing-festivals-heading">
         <h2 id="landing-festivals-heading" className="landing-heading">Festivals</h2>
         <input

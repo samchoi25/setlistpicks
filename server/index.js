@@ -16,6 +16,7 @@ import {
   updateGroupName,
   updateMemberDisplayName,
   removeMember,
+  deleteEvent,
   listUserSets,
   addUserSet,
   removeUserSet,
@@ -125,6 +126,7 @@ app.post('/api/groups', (req, res) => {
     const meta = createGroup({
       groupName: req.body?.groupName,
       festivalSlug: req.body?.festivalSlug,
+      dates: req.body?.dates,
       creatorIp: clientIp(req),
     });
     if (meta.error === 'rate_limited') return res.status(429).json(meta);
@@ -140,6 +142,15 @@ app.get('/api/groups/:groupId', (req, res) => {
   if (!meta) return res.status(404).json({ error: 'group_not_found' });
   const members = listMembers(req.params.groupId);
   res.json({ ...meta, members });
+});
+
+// Deleting a guest-made all-day event: only its creator, who proves it with
+// the secret createGroup gave them (see deleteEvent in groups.js).
+app.delete('/api/groups/:groupId', (req, res) => {
+  const result = deleteEvent(req.params.groupId, req.body?.creatorToken);
+  if (result.error === 'group_not_found') return res.status(404).json(result);
+  if (result.error) return res.status(403).json(result);
+  res.json(result);
 });
 
 app.patch('/api/groups/:groupId', (req, res) => {

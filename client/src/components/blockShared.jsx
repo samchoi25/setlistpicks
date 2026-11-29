@@ -96,6 +96,28 @@ export function GroupVotesEl({ votes, myVote, memberKey, memberDisplayName }) {
   );
 }
 
+/*
+ * Saves one vote and patches the offline cache in place rather than
+ * refetching — the new score is already known, so there's nothing a round
+ * trip would add. Without this, a vote cast while online would look reverted
+ * after going offline and reloading, since nothing else refreshes these two
+ * cache entries between page loads. Throws whatever api.setVote throws.
+ *
+ * Callers saving several votes (a calendar's select-a-week) must await each
+ * in turn: the cache patch is read-modify-write, so two at once would drop
+ * one of the edits.
+ */
+export async function saveVote({ groupId, memberKey, memberDisplayName, id, score }) {
+  await api.setVote(groupId, memberKey, id, score);
+  const myVotesUrl = `/api/groups/${groupId}/votes/${encodeURIComponent(memberKey)}`;
+  const allVotesUrl = `/api/groups/${groupId}/votes`;
+  const [myVotesBody, allVotesBody] = await Promise.all([
+    getCachedJson(myVotesUrl), getCachedJson(allVotesUrl),
+  ]);
+  if (myVotesBody) await putJson(myVotesUrl, applyVotePatch(myVotesBody, id, score));
+  if (allVotesBody) await putJson(allVotesUrl, applyPerArtistPatch(allVotesBody, id, memberKey, memberDisplayName, score));
+}
+
 // Shared vote-toggle + long-press behavior for any tappable act block
 // (ShowBlock's time-positioned version and LineupBlock's untimed one). Both
 // only differ in how they're laid out on the grid, not in how a tap or a
@@ -131,19 +153,7 @@ export function useVoteBlock({ id, artist, artists, myVote, groupId, memberKey, 
     onVoteChange(id, next); // optimistic
     setSaving(true);
     try {
-      await api.setVote(groupId, memberKey, id, next);
-      // Patch the offline cache in place rather than refetching — the new
-      // score is already known, so there's nothing a round trip would add.
-      // Without this, a vote cast while online would look reverted after
-      // going offline and reloading, since nothing else refreshes these two
-      // cache entries between page loads.
-      const myVotesUrl = `/api/groups/${groupId}/votes/${encodeURIComponent(memberKey)}`;
-      const allVotesUrl = `/api/groups/${groupId}/votes`;
-      const [myVotesBody, allVotesBody] = await Promise.all([
-        getCachedJson(myVotesUrl), getCachedJson(allVotesUrl),
-      ]);
-      if (myVotesBody) await putJson(myVotesUrl, applyVotePatch(myVotesBody, id, next));
-      if (allVotesBody) await putJson(allVotesUrl, applyPerArtistPatch(allVotesBody, id, memberKey, memberDisplayName, next));
+      await saveVote({ groupId, memberKey, memberDisplayName, id, score: next });
     } catch (e) {
       onVoteChange(id, myVote); // revert
       if (e.offline) {

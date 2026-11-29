@@ -248,3 +248,37 @@ export function getGroupHistory(festivalSlug) {
     .map(([groupId, { name, at }]) => ({ groupId, name, at }))
     .sort((a, b) => b.at - a.at);
 }
+
+/*
+ * Secrets for the guest-made all-day events this browser created (see
+ * deleteEvent in server/groups.js): holding one is what makes this browser
+ * the event's creator, able to delete it. Lost with the browser's storage,
+ * like everything else here — there are no accounts to recover it from.
+ */
+const CREATOR_KEY = 'brsp.creatorTokens.v1';
+
+function readCreatorTokens() {
+  try {
+    return JSON.parse(localStorage.getItem(CREATOR_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCreatorTokens(obj) {
+  try { localStorage.setItem(CREATOR_KEY, JSON.stringify(obj)); } catch { /* not remembered */ }
+}
+
+export function getCreatorToken(groupId) {
+  return readCreatorTokens()[groupId] ?? null;
+}
+
+export function setCreatorToken(groupId, token) {
+  writeCreatorTokens({ ...readCreatorTokens(), [groupId]: token });
+}
+
+export function clearCreatorToken(groupId) {
+  const all = readCreatorTokens();
+  delete all[groupId];
+  writeCreatorTokens(all);
+}

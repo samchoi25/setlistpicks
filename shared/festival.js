@@ -44,6 +44,13 @@ const MONTHS = {
   Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12,
 };
 
+// The year a day falls in. A day's `date` ('Dec 31') carries none, so it is
+// normally the festival's own; a day can name its own `year` instead, which
+// is how a guest-made all-day event (see withGroupDays) runs across New Year.
+export function dayYear(festival, day) {
+  return day.year ?? festival.year;
+}
+
 // Midnight-to-midnight of the festival's last day, in its own timezone —
 // used to decide whether it still belongs in "upcoming" listings (see the
 // festival switcher in Header.jsx). Calendar-day granularity: an untimed
@@ -54,7 +61,7 @@ export function festivalEndsAt(festival) {
   const [mon, day] = lastDay.date.split(' ');
   const month = String(MONTHS[mon]).padStart(2, '0');
   const dayPad = String(day).padStart(2, '0');
-  return new Date(`${festival.year}-${month}-${dayPad}T23:59:59${festival.utcOffset}`);
+  return new Date(`${dayYear(festival, lastDay)}-${month}-${dayPad}T23:59:59${festival.utcOffset}`);
 }
 
 // Gates open on the first day. Paired with festivalEndsAt so callers can rank
@@ -64,7 +71,7 @@ export function festivalStartsAt(festival) {
   const [mon, day] = festival.days[0].date.split(' ');
   const month = String(MONTHS[mon]).padStart(2, '0');
   const dayPad = String(day).padStart(2, '0');
-  return new Date(`${festival.year}-${month}-${dayPad}T00:00:00${festival.utcOffset}`);
+  return new Date(`${dayYear(festival, festival.days[0])}-${month}-${dayPad}T00:00:00${festival.utcOffset}`);
 }
 
 // What a tap on a set changes its vote to: Skip → Want → Must See → Skip.
@@ -82,7 +89,7 @@ export function dayStartsAt(festival, day) {
   const [mon, num] = day.date.split(' ');
   const month = String(MONTHS[mon]).padStart(2, '0');
   const dayPad = String(num).padStart(2, '0');
-  return new Date(`${festival.year}-${month}-${dayPad}T00:00:00${festival.utcOffset}`);
+  return new Date(`${dayYear(festival, day)}-${month}-${dayPad}T00:00:00${festival.utcOffset}`);
 }
 
 /*
@@ -349,8 +356,114 @@ function buildUntimedDay(slug, day, stages, entries) {
   return all;
 }
 
+/*
+ * An allDay event: each day is the thing being voted on, not a set inside it —
+ * "which of these days can you make?" rather than "which acts do you want to
+ * see?". The client draws it as a calendar (CalendarGrid.jsx) instead of the
+ * schedule grid.
+ *
+ * Its definition lists days and no sets. Each day becomes one untimed,
+ * stageless set whose id is derived from the day's own id, so adding or
+ * removing a day never moves votes onto a different date. A day may carry an
+ * optional `label` ("Opening night"), shown in its calendar cell; without one
+ * the set is named after its date.
+ *
+ * The days needn't be consecutive (a run of weekends, a few dates across
+ * months) and there's no limit on how far apart they are; the calendar skips
+ * weeks with none of them in (see CalendarGrid.jsx).
+ */
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH_ABBR = Object.keys(MONTHS);
+
+// 'Dec 1' in a given year → a UTC-midnight Date. Used for calendar maths
+// only (weekday, day counts), where the festival's own offset is irrelevant.
+export function calendarDate(year, dateStr) {
+  const [mon, num] = dateStr.split(' ');
+  if (!MONTHS[mon] || !Number.isInteger(Number(num))) {
+    throw new Error(`bad date '${dateStr}' (expected e.g. 'Dec 1')`);
+  }
+  return new Date(Date.UTC(year, MONTHS[mon] - 1, Number(num)));
+}
+
+/*
+ * The `days` list for an allDay event, every date from `start` to `end`
+ * inclusive: calendarDays(2026, 'Dec 1', 'Dec 21', { 'Dec 5': 'Kickoff' }).
+ * An `end` earlier in the calendar than `start` is in the following year.
+ * Ids are 'dec-01' style so they stay unique across a month boundary and
+ * sort in date order. Hand-written day lists work too, for a run with gaps.
+ */
+export function calendarDays(year, start, end, labels = {}) {
+  const first = calendarDate(year, start);
+  let last = calendarDate(year, end);
+  // An end that comes before the start in the calendar is in the next year:
+  // calendarDays(2026, 'Dec 28', 'Jan 3') runs across New Year.
+  if (last < first) last = calendarDate(year + 1, end);
+  const days = [];
+  for (let t = first.getTime(); t <= last.getTime(); t += DAY_MS) {
+    const d = new Date(t);
+    const mon = MONTH_ABBR[d.getUTCMonth()];
+    const date = `${mon} ${d.getUTCDate()}`;
+    // Days past New Year carry their own year (see dayYear), and it goes in
+    // their id too so a run longer than a year can't repeat one.
+    const later = d.getUTCFullYear() !== year;
+    days.push({
+      id: `${mon.toLowerCase()}-${String(d.getUTCDate()).padStart(2, '0')}${later ? `-${d.getUTCFullYear()}` : ''}`,
+      name: WEEKDAYS[d.getUTCDay()],
+      date,
+      ...(later ? { year: d.getUTCFullYear() } : null),
+      ...(labels[date] ? { label: labels[date] } : null),
+    });
+  }
+  return days;
+}
+
+function validateAllDay(def) {
+  const { slug, days, year } = def;
+  if (!days.length) throw new Error(`${slug}: allDay event has no days`);
+  if (Object.values(def.sets ?? {}).some((list) => list?.length)) {
+    throw new Error(`${slug}: allDay event lists sets — its days are what get voted on`);
+  }
+  let prev = null;
+  for (const day of days) {
+    const t = calendarDate(day.year ?? year, day.date).getTime();
+    // A date carries no year unless the day names one, so a day past New
+    // Year without its own `year` reads as going backwards — caught here
+    // rather than silently mis-sorted.
+    if (prev !== null && t <= prev) {
+      throw new Error(
+        `${slug}: allDay days must be in date order, one per date (${day.date}) — `
+        + 'a day after New Year needs its own `year`, which calendarDays adds',
+      );
+    }
+    prev = t;
+  }
+}
+
+function buildAllDaySchedule(def) {
+  return def.days.map((day) => {
+    const d = calendarDate(day.year ?? def.year, day.date);
+    const name = day.label ?? `${WEEKDAYS[d.getUTCDay()].slice(0, 3)}, ${day.date}`;
+    return {
+      id: `${def.slug}:${day.id}-day`,
+      festivalSlug: def.slug,
+      dayId: day.id,
+      stageId: null,
+      artists: [name],
+      artist: name,
+      timed: false,
+      allDay: true,
+      order: 0,
+    };
+  });
+}
+
 function buildSchedule(def) {
-  const { slug, stages, days, sets } = def;
+  const { slug, stages, days, sets = {} } = def;
+  if (def.allDay) {
+    validateAllDay(def);
+    return buildAllDaySchedule(def);
+  }
   const all = [];
   for (const day of days) {
     const entries = sets[day.id] ?? [];
@@ -388,7 +501,10 @@ function build(def) {
   // stagesByDay above) renders as one flowing alphabetical list instead of
   // columns; see ScheduleGrid.jsx.
   const modeByDay = Object.fromEntries(
-    def.days.map((day) => [day.id, def.userSets ? 'untimed' : dayModeOf(def.sets[day.id] ?? [])]),
+    def.days.map((day) => {
+      if (def.allDay) return [day.id, 'allDay'];
+      return [day.id, def.userSets ? 'untimed' : dayModeOf(def.sets[day.id] ?? [])];
+    }),
   );
 
   // Grid bounds come from the timed sets only — an untimed day contributes no
@@ -424,7 +540,8 @@ function build(def) {
     STAGES: def.stages,
     DAYS: def.days,
     stagesForDay: (dayId) => stagesByDay[dayId] ?? [],
-    // 'timed' | 'untimed' — whether a day is positioned by time.
+    // 'timed' | 'untimed' | 'allDay' — whether a day is positioned by time,
+    // or is itself the thing voted on (an allDay event's calendar).
     dayMode: (dayId) => modeByDay[dayId] ?? 'timed',
     // { startMin, endMin, totalSlots } for a day's timed grid — see boundsByDay.
     gridBoundsForDay: (dayId) => boundsByDay[dayId] ?? festivalBounds,
@@ -482,6 +599,82 @@ export function withUserSets(festival, rows = []) {
     SCHEDULE: schedule,
     SCHEDULE_BY_ID: Object.fromEntries(schedule.map((s) => [s.id, s])),
   });
+}
+
+/*
+ * Guest-made all-day events. The `customDays` festival definition
+ * (shared/festivals/all-day.js) is only a shell: each group picks its own
+ * dates in the setup page (EventSetupView.jsx), the server stores them on
+ * the group, and withGroupDays turns the shell into that group's event.
+ *
+ * Dates travel as ISO 'YYYY-MM-DD' strings. They become days whose id is
+ * the date itself, so a set id ('all-day:2026-12-03-day') says exactly which
+ * date it is, and each day carries its own `year` so a run across New Year
+ * works.
+ */
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function isoToUtc(iso) {
+  const m = ISO_DATE_RE.exec(iso ?? '');
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  // Rejects 2026-02-30 and friends, which Date.UTC would roll over.
+  return d.toISOString().slice(0, 10) === iso ? d : null;
+}
+
+export function isoDate(d) {
+  return d.toISOString().slice(0, 10);
+}
+
+// How far ahead an event can be planned: the setup page offers this year's
+// remaining months and the next twelve.
+export const MAX_PLAN_AHEAD_DAYS = 400;
+
+/*
+ * Checks a guest's chosen dates. Shared by the setup page (to grey out what
+ * can't be picked) and the server (which has the final say). Returns
+ * { dates } sorted and de-duplicated, or { error }.
+ *
+ * "Not in the past" is judged a day leniently, since the server's today and
+ * a guest's today can differ across timezones.
+ */
+export function validateEventDates(dates, now = new Date()) {
+  if (!Array.isArray(dates) || !dates.length) return { error: 'no_dates' };
+  const unique = [...new Set(dates)];
+  const parsed = unique.map(isoToUtc);
+  if (parsed.some((d) => !d)) return { error: 'bad_date' };
+  parsed.sort((a, b) => a - b);
+  const earliest = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - DAY_MS;
+  if (parsed[0].getTime() < earliest) return { error: 'date_in_past' };
+  if (parsed[parsed.length - 1].getTime() > earliest + (MAX_PLAN_AHEAD_DAYS + 1) * DAY_MS) {
+    return { error: 'date_too_far' };
+  }
+  return { dates: parsed.map(isoDate) };
+}
+
+// ISO dates → an allDay event's `days` (see buildAllDaySchedule).
+export function groupEventDays(dates) {
+  return dates.map((iso) => {
+    const d = isoToUtc(iso);
+    return {
+      id: iso,
+      name: WEEKDAYS[d.getUTCDay()],
+      date: `${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCDate()}`,
+      year: d.getUTCFullYear(),
+    };
+  });
+}
+
+/*
+ * A customDays festival made into one group's event, given the dates stored
+ * on that group. Anything else (an ordinary festival, or no dates yet) comes
+ * back unchanged. Not memoised: callers hold the result while the dates are
+ * unchanged.
+ */
+export function withGroupDays(festival, dates) {
+  if (!festival?.customDays || !dates?.length) return festival;
+  const days = groupEventDays(dates);
+  return build({ ...festival, days, year: days[0].year });
 }
 
 const cache = new Map();

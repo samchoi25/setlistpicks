@@ -51,6 +51,11 @@ export default function FestivalSwitcher() {
     };
   }, [open]);
 
+  // An all-day event (a guest-made one, its setup page, or a hand-written
+  // one) isn't a festival: switching to a lineup from it makes no sense, and
+  // its name would just repeat what the group name already says.
+  if (festival.allDay) return null;
+
   // Nothing else live to switch to — the plain wordmark, no dropdown affordance.
   // An event with its own logo (Lucky 13) shows that image instead.
   if (options.length <= 1) {

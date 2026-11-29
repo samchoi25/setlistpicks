@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { ShowBlock } from './ShowBlock.jsx';
 import { LineupBlock } from './LineupBlock.jsx';
+import CalendarGrid from './CalendarGrid.jsx';
 import { watchWordFit } from '../fitWords.js';
 import { useFestival } from '../festival-context.jsx';
 import { stageHeaderColor } from '../../../shared/theme.js';
@@ -248,7 +249,8 @@ export default function ScheduleGrid({
   myVotes, perArtistRaw, checkIns, memberKey, memberDisplayName,
   groupId, activeDay, setActiveDay, onVoteChange, onLongPress, onNotMember,
 }) {
-  const { DAYS, slug } = useFestival();
+  const festival = useFestival();
+  const { DAYS, slug } = festival;
   const LAST_SCROLL_KEY = lastScrollKey(slug);
   const bodyRef = useRef(null);
   const observerRef = useRef(null);
@@ -298,7 +300,15 @@ export default function ScheduleGrid({
 
   return (
     <div ref={bodyRef}>
-      {DAYS.map((day) => (
+      {/* An allDay event votes on the days themselves — one calendar in
+          place of a grid per day (see shared/festival.js). */}
+      {festival.allDay && (
+        <CalendarGrid voteProps={makeVoteProps({
+          myVotes, perArtistRaw, memberKey, memberDisplayName, groupId, onVoteChange, onLongPress, onNotMember,
+          maxPicks: festival.maxPicks,
+        })} />
+      )}
+      {!festival.allDay && DAYS.map((day) => (
         <DayGrid
           key={day.id}
           day={day}

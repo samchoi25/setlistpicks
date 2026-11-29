@@ -58,8 +58,9 @@ const encKey = (k) => encodeURIComponent(k);
 
 export const api = {
   schedule: () => req('GET', '/api/schedule'),
-  createGroup: (groupName, festivalSlug) =>
-    req('POST', '/api/groups', { groupName, festivalSlug }),
+  // `dates` only for a guest-made all-day event (shared/festivals/all-day.js).
+  createGroup: (groupName, festivalSlug, dates) =>
+    req('POST', '/api/groups', { groupName, festivalSlug, ...(dates ? { dates } : null) }),
   getGroup: (id) => req('GET', `/api/groups/${id}`),
   join: (id, displayName) => req('POST', `/api/groups/${id}/join`, { displayName }),
   myVotes: (id, memberKey) => req('GET', `/api/groups/${id}/votes/${encKey(memberKey)}`),
@@ -67,6 +68,8 @@ export const api = {
     req('POST', `/api/groups/${id}/votes/${encKey(memberKey)}`, { artistId, score }),
   allVotes: (id) => req('GET', `/api/groups/${id}/votes`),
   updateGroup: (id, name) => req('PATCH', `/api/groups/${id}`, { name }),
+  // A guest-made all-day event, by its creator (see storage.js creator tokens).
+  deleteGroup: (id, creatorToken) => req('DELETE', `/api/groups/${id}`, { creatorToken }),
   updateMember: (id, memberKey, displayName) =>
     req('PATCH', `/api/groups/${id}/members/${encKey(memberKey)}`, { displayName }),
   removeMember: (id, memberKey) =>

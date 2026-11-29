@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { api } from './api.js';
 import {
   getIdentity, setIdentity, getActiveGroup, setActiveGroup, clearActiveGroup,
@@ -9,12 +9,13 @@ import { ensureSvgDefs } from './svgDefs.js';
 import GroupView from './views/GroupView.jsx';
 import ReadOnlyView from './views/ReadOnlyView.jsx';
 import LandingView from './views/LandingView.jsx';
+import EventSetupView from './views/EventSetupView.jsx';
 import FestivalSwitcher from './components/FestivalSwitcher.jsx';
 import Button from './components/Button.jsx';
 import { FestivalProvider } from './festival-context.jsx';
 import { useFestivalWithUserSets } from './user-sets.js';
 import { getFestival, DEFAULT_FESTIVAL_SLUG } from '../../shared/festivals/index.js';
-import { hasFestivalEnded } from '../../shared/festival.js';
+import { hasFestivalEnded, withGroupDays } from '../../shared/festival.js';
 import { parsePath, groupUrlPath, festivalPath } from '../../shared/routes.js';
 
 const MEMBER_ADJS = ['Wild', 'Lucky', 'Golden', 'Breezy', 'Mellow', 'Groovy', 'Funky', 'Jazzy', 'Sunny', 'Foggy'];
@@ -95,8 +96,9 @@ function AppRoutes() {
 
       let freshJoin = false;
       if (!identity) {
-        if (hasFestivalEnded(getFestival(groupMeta.festivalSlug) ?? festival)) {
-          setError({ readOnly: true });
+        // A guest-made event ends on its own last date, not the shell's.
+        if (hasFestivalEnded(withGroupDays(getFestival(groupMeta.festivalSlug) ?? festival, groupMeta.dates))) {
+          setError({ readOnly: true, groupMeta });
           return;
         }
         // Joining is a write — it can't resolve from cache, so it must still
@@ -152,7 +154,16 @@ function AppRoutes() {
     ?? getFestival(DEFAULT_FESTIVAL_SLUG);
   // Adds guest-entered sets for a userSets event; any other festival is
   // returned as is.
-  const festivalWithSets = useFestivalWithUserSets(festival);
+  const festivalWithUserSets = useFestivalWithUserSets(festival);
+  // A guest-made all-day event becomes its own group's dates (see
+  // withGroupDays); every other festival is returned as is. An ended event
+  // shown read-only has no groupState, so its dates ride on the error.
+  const groupDates = groupState?.groupMeta?.dates ?? error?.groupMeta?.dates;
+  const datesKey = groupDates?.join(',');
+  const festivalWithSets = useMemo(
+    () => withGroupDays(festivalWithUserSets, groupDates),
+    [festivalWithUserSets, datesKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // A festival page: resume this festival's stored group, else start one.
   useEffect(() => {
@@ -162,6 +173,13 @@ function AppRoutes() {
 
     const slug = route.canonicalSlug ?? festival.slug;
     const stored = getActiveGroup(slug);
+
+    // A guest-made all-day event starts at its setup page (rendered below),
+    // not with a group made on arrival: the group needs its dates first.
+    if (getFestival(slug)?.customDays) {
+      navigating.current = false;
+      return;
+    }
 
     /*
      * A single-group event (userSets — see shared/festivals/lucky-13.js)
@@ -236,8 +254,11 @@ function AppRoutes() {
   useEffect(() => {
     if (!groupState?.groupMeta?.festivalSlug) return;
     const r = parsePath(path);
+    // A guest-made all-day event's own path is its setup page, for planning
+    // another one — never a way back to the group just left.
+    const setupPage = r.kind === 'festival' && getFestival(r.canonicalSlug)?.customDays;
     const aboutThisGroup = ((r.kind === 'group' || r.kind === 'legacy-group') && r.code === groupState.groupId)
-      || (r.kind === 'festival' && r.canonicalSlug === groupState.groupMeta.festivalSlug);
+      || (r.kind === 'festival' && r.canonicalSlug === groupState.groupMeta.festivalSlug && !setupPage);
     if (!aboutThisGroup) return;
     const want = groupUrlPath(groupState.groupMeta.festivalSlug, groupState.groupId);
     if (path !== want) navigate(want, { replace: true });
@@ -276,6 +297,8 @@ function AppRoutes() {
         </div>
       );
     }
+
+    if (route.kind === 'festival' && festival.customDays) return <EventSetupView />;
 
     // A single-group event's group renders at the festival path itself.
     const singleGroupHere = route.kind === 'festival' && festival.userSets

@@ -4,7 +4,7 @@ import { fmtTime } from '../../../shared/festival.js';
 import { useFestival } from '../festival-context.jsx';
 
 export default function MemberLineupPopup({ memberKey, memberDisplayName, perArtistRaw, onClose }) {
-  const { SCHEDULE, DAYS, maxPicks } = useFestival();
+  const { SCHEDULE, DAYS, maxPicks, allDay } = useFestival();
   // Build a votes map for this member from the already-fetched perArtistRaw
   const votes = {};
   for (const [artistId, voters] of Object.entries(perArtistRaw)) {
@@ -15,12 +15,24 @@ export default function MemberLineupPopup({ memberKey, memberDisplayName, perArt
   // Group picked shows by day. Timed sets sort chronologically; a day with no
   // set times yet (see festival.dayMode()) has no startMin to sort by, so
   // those fall back to the alphabetical order they were built in.
-  const byDay = DAYS.map((day) => {
+  // An allDay event's sets are the days themselves, one each — a section per
+  // day would just repeat every name, so they share one list in date order.
+  const byDay = allDay ? [{
+    day: { id: 'days', name: 'Days' },
+    shows: SCHEDULE.filter((s) => votes[s.id]),
+  }].filter(({ shows }) => shows.length > 0) : DAYS.map((day) => {
     const shows = SCHEDULE
       .filter((s) => s.dayId === day.id && votes[s.id])
       .sort((a, b) => (a.timed ? a.startMin - b.startMin : a.artist.localeCompare(b.artist)));
     return { day, shows };
   }).filter(({ shows }) => shows.length > 0);
+
+  // A labelled day ("Opening night") is named after its label, so the date
+  // goes alongside; an unlabelled one is already named after its date.
+  const allDayDate = (s) => {
+    const day = DAYS.find((d) => d.id === s.dayId);
+    return day?.label ? day.date : '';
+  };
 
   const isEmpty = byDay.length === 0;
 
@@ -46,7 +58,7 @@ export default function MemberLineupPopup({ memberKey, memberDisplayName, perArt
                   {s.artist}
                 </span>
                 <span className="picks-show-time">
-                  {s.timed ? fmtTime(s.start) : 'TBA'}
+                  {s.timed ? fmtTime(s.start) : (s.allDay ? allDayDate(s) : 'TBA')}
                 </span>
               </div>
             ))}

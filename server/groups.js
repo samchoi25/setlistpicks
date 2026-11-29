@@ -1,10 +1,16 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { customAlphabet } from 'nanoid';
 import { db as defaultDb, deleteGroupCascade } from './db.js';
 import { getSetById, getFestival, DEFAULT_FESTIVAL_SLUG } from '../shared/festivals/index.js';
-import { hasFestivalEnded, userSetId, userSetRowId, checkInOpenFor, checkInsEnabled } from '../shared/festival.js';
+import {
+  hasFestivalEnded, userSetId, userSetRowId, checkInOpenFor, checkInsEnabled,
+  validateEventDates, withGroupDays,
+} from '../shared/festival.js';
 
 const newGroupId   = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
 const newMemberId  = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
+const newCreatorToken = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 32);
+const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex');
 
 const MAX_DISPLAY_NAME_LEN = 50;   // per-member name
 const MAX_GROUP_NAME_LEN   = 100;  // long enough for a funny name, not a novel
@@ -58,7 +64,7 @@ function cleanDisplayName(name, maxLen = MAX_DISPLAY_NAME_LEN) {
  */
 export function createStore(db) {
   const stmts = {
-    insertGroup:      db.prepare('INSERT INTO groups (id, name, created_at, last_active, creator_ip, festival_slug) VALUES (?, ?, ?, ?, ?, ?)'),
+    insertGroup:      db.prepare('INSERT INTO groups (id, name, created_at, last_active, creator_ip, festival_slug, event_dates, creator_token_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     countGroupsByIp:  db.prepare('SELECT festival_slug, COUNT(*) AS cnt FROM groups WHERE creator_ip = ? GROUP BY festival_slug'),
     getGroup:         db.prepare('SELECT * FROM groups WHERE id = ?'),
     firstGroupFor:    db.prepare('SELECT * FROM groups WHERE festival_slug = ? ORDER BY created_at, id LIMIT 1'),
@@ -117,7 +123,22 @@ export function createStore(db) {
 
   const touch = (groupId) => stmts.touchGroup.run(Date.now(), groupId);
 
-  function createGroup({ groupName, festivalSlug, creatorIp } = {}) {
+  // A group's stored dates (a guest-made all-day event), or null.
+  const eventDatesOf = (row) => {
+    if (!row?.event_dates) return null;
+    try { return JSON.parse(row.event_dates); } catch { return null; }
+  };
+
+  // The festival a group is actually voting on: its registry definition,
+  // made into that group's own event when it picked its own dates (see
+  // withGroupDays). This is what decides when the group's voting closes and
+  // which set ids it accepts.
+  const festivalForGroup = (row) => {
+    const festival = getFestival(row?.festival_slug);
+    return festival ? withGroupDays(festival, eventDatesOf(row)) : festival;
+  };
+
+  function createGroup({ groupName, festivalSlug, creatorIp, dates, now: nowDate = new Date() } = {}) {
     // Resolve through the registry so an alias is stored as its canonical
     // slug — the festival a group belongs to must never be ambiguous.
     const festival = getFestival(festivalSlug ?? DEFAULT_FESTIVAL_SLUG);
@@ -132,6 +153,17 @@ export function createStore(db) {
       if (party) return { id: party.id, name: party.name, createdAt: party.created_at, festivalSlug: party.festival_slug };
     }
 
+    // A guest-made all-day event brings its own dates; nothing else may. Its
+    // creator also gets a secret that lets them delete it later (there are
+    // no accounts to say who made it otherwise). Only its hash is stored.
+    let eventDates = null;
+    const creatorToken = festival.customDays ? newCreatorToken() : null;
+    if (festival.customDays) {
+      const checked = validateEventDates(dates, nowDate);
+      if (checked.error) return { error: checked.error };
+      eventDates = checked.dates;
+    }
+
     const now = Date.now();
     if (creatorIp) {
       const cnt = countOnLiveFestivals(stmts.countGroupsByIp.all(creatorIp));
@@ -139,8 +171,14 @@ export function createStore(db) {
     }
     const id = newGroupId();
     const name = cleanDisplayName(groupName, MAX_GROUP_NAME_LEN) || '';
-    stmts.insertGroup.run(id, name, now, now, creatorIp ?? null, festival.slug);
-    return { id, name, createdAt: now, festivalSlug: festival.slug };
+    stmts.insertGroup.run(id, name, now, now, creatorIp ?? null, festival.slug,
+      eventDates ? JSON.stringify(eventDates) : null,
+      creatorToken ? hashToken(creatorToken) : null);
+    return {
+      id, name, createdAt: now, festivalSlug: festival.slug,
+      ...(eventDates ? { dates: eventDates } : null),
+      ...(creatorToken ? { creatorToken } : null),
+    };
   }
 
   // Which festival a group belongs to, without touching last_active — this
@@ -159,6 +197,7 @@ export function createStore(db) {
       name: row.name,
       createdAt: row.created_at,
       festivalSlug: row.festival_slug,
+      ...(row.event_dates ? { dates: eventDatesOf(row) } : null),
     };
   }
 
@@ -167,7 +206,7 @@ export function createStore(db) {
     if (!group) return { error: 'group_not_found' };
     // A group's festival_slug can only fail to resolve if its festival was
     // since dropped from the registry entirely — not this check's concern.
-    const festival = getFestival(group.festival_slug);
+    const festival = festivalForGroup(group);
     if (festival && hasFestivalEnded(festival)) return { error: 'festival_ended' };
 
     const display = cleanDisplayName(displayName);
@@ -207,14 +246,20 @@ export function createStore(db) {
     if (!group) return { error: 'group_not_found' };
     // See the same guard in joinGroup — an unresolvable festival_slug falls
     // through to the wrong_festival check below instead.
-    const groupFestival = getFestival(group.festival_slug);
+    const groupFestival = festivalForGroup(group);
     if (groupFestival && hasFestivalEnded(groupFestival)) return { error: 'festival_ended' };
 
-    const set = getSetById(artistId);
+    // A guest-made event's days exist only on its group, so the registry
+    // can't know its set ids — the group's own schedule is the authority.
+    const set = groupFestival?.customDays
+      ? groupFestival.SCHEDULE_BY_ID[artistId]
+      : getSetById(artistId);
     if (set) {
       // Set ids carry their festival, so a vote for another lineup's set is
       // detectable rather than silently stored against the wrong schedule.
       if (set.festivalSlug !== group.festival_slug) return { error: 'wrong_festival' };
+    } else if (groupFestival?.customDays) {
+      return { error: 'invalid_artist' };
     } else {
       // Not a hardcoded set — it may be one a guest entered, which only the
       // database knows about.
@@ -335,6 +380,25 @@ export function createStore(db) {
 
   // Leaving always takes the member's votes with them. If that empties the
   // group, the group itself goes too — there's no one left to see it.
+  /*
+   * Deletes a guest-made all-day event outright — its group, members and
+   * votes — for whoever holds the secret createGroup handed its creator.
+   * Festival groups can't be deleted this way: they have no creator secret,
+   * and a crew is ended by its last member leaving instead.
+   */
+  function deleteEvent(groupId, creatorToken) {
+    const group = stmts.getGroup.get(groupId);
+    if (!group) return { error: 'group_not_found' };
+    if (!group.creator_token_hash || typeof creatorToken !== 'string' || !creatorToken) {
+      return { error: 'not_allowed' };
+    }
+    const given = Buffer.from(hashToken(creatorToken), 'hex');
+    const stored = Buffer.from(group.creator_token_hash, 'hex');
+    if (given.length !== stored.length || !timingSafeEqual(given, stored)) return { error: 'not_allowed' };
+    deleteGroupCascade(db, groupId);
+    return { ok: true };
+  }
+
   function removeMember(groupId, memberKey) {
     const mem = stmts.getMember.get(groupId, memberKey);
     if (!mem) return { error: 'not_a_member' };
@@ -420,7 +484,7 @@ export function createStore(db) {
 
   return {
     createGroup, getGroupMeta, getGroupFestivalSlug, joinGroup, listMembers, setVote,
-    getMyVotes, getAllVotes, updateGroupName, removeMember,
+    getMyVotes, getAllVotes, updateGroupName, removeMember, deleteEvent,
     updateMemberDisplayName,
     listUserSets, addUserSet, removeUserSet, festivalTally, getVisibleVotes,
     checkIn, undoCheckIn, listCheckIns,
@@ -431,7 +495,7 @@ export const store = createStore(defaultDb);
 
 export const {
   createGroup, getGroupMeta, getGroupFestivalSlug, joinGroup, listMembers, setVote,
-  getMyVotes, getAllVotes, updateGroupName, removeMember,
+  getMyVotes, getAllVotes, updateGroupName, removeMember, deleteEvent,
   updateMemberDisplayName,
   listUserSets, addUserSet, removeUserSet, festivalTally, getVisibleVotes,
   checkIn, undoCheckIn, listCheckIns,

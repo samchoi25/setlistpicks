@@ -165,7 +165,9 @@ function escHtml(str) {
 // An unlisted event (a private party — see shared/festivals/lucky-13.js) is
 // noindex and has no billed lineup, so its page carries only what a link
 // preview in a group chat needs: the name and what you do there.
-const partyBlurb = (festival) => `Vote on the ${festival.entryNoun ?? 'entrie'}s — or add your own.`;
+const partyBlurb = (festival) => (festival.customDays
+  ? 'Pick a few possible days and let your crew vote on which one works.'
+  : `Vote on the ${festival.entryNoun ?? 'entrie'}s — or add your own.`);
 
 export function pageTitle(festival) {
   if (festival.unlisted) return festival.name;
