@@ -1,7 +1,7 @@
 import React from 'react';
 import { stageBlockInk } from '../../../shared/theme.js';
 import { useFestival } from '../festival-context.jsx';
-import { useVoteBlock, WashSvg, GroupVotesEl, ArtistName, scoreClass, washBehindClass } from './blockShared.jsx';
+import { useVoteBlock, WashSvg, GroupVotesEl, CheckInBadge, ArtistName, scoreClass, washBehindClass } from './blockShared.jsx';
 
 const minToSlot = (min, gridStartMin, slotMins) =>
   Math.round((min - gridStartMin) / slotMins);
@@ -12,7 +12,7 @@ function fmtTimeShort(hhmm) {
 }
 
 const ShowBlock = React.memo(function ShowBlock({
-  s, stage, bounds, myVote, groupVotes, memberKey, memberDisplayName,
+  s, stage, bounds, myVote, groupVotes, checkIns, memberKey, memberDisplayName,
   groupId, onVoteChange, onLongPress, onNotMember,
 }) {
   const festival = useFestival();
@@ -54,6 +54,7 @@ const ShowBlock = React.memo(function ShowBlock({
       {s.artists.map((name, i) => <ArtistName key={i} name={name} />)}
       <span className="show-time">{fmtTimeShort(s.start)}&ndash;{fmtTimeShort(s.end)}</span>
       <WashSvg data={washDataRef.current} />
+      <CheckInBadge checkIns={checkIns} />
       <GroupVotesEl
         votes={groupVotes}
         myVote={myVote}
@@ -66,6 +67,7 @@ const ShowBlock = React.memo(function ShowBlock({
   // Only re-render if this show's vote or group picks changed
   prev.myVote        === next.myVote &&
   prev.groupVotes    === next.groupVotes &&
+  prev.checkIns      === next.checkIns &&
   prev.memberDisplayName === next.memberDisplayName &&
   prev.onNotMember   === next.onNotMember &&
   prev.stage         === next.stage

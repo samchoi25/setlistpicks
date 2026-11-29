@@ -114,15 +114,32 @@ const SCHEMA = `
   );
 
   CREATE INDEX IF NOT EXISTS idx_set_photos_set ON set_photos(festival_slug, set_id);
+
+  /*
+   * Check-ins: a member saying they made it to a set (see checkInOpenFor in
+   * shared/festival.js). One per member per set. The photo they add with it
+   * is an ordinary set photo (set_photos) — this row only records that, and
+   * when, they were there.
+   */
+  CREATE TABLE IF NOT EXISTS check_ins (
+    group_id   TEXT    NOT NULL,
+    member_key TEXT    NOT NULL,
+    set_id     TEXT    NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (group_id, member_key, set_id),
+    FOREIGN KEY (group_id, member_key) REFERENCES members(group_id, member_key)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_check_ins_group ON check_ins(group_id);
 `;
 
 // Indexes over columns the MIGRATIONS below add — they cannot live in SCHEMA,
 // which runs first and would reference a column that isn't there yet on an
-// existing database. Serves the per-IP creation limit's window count
-// (see countGroupsByIp in groups.js): exact match on the IP, range on the
-// timestamp, in that column order.
+// existing database. Serve the per-IP creation limits (countGroupsByIp and
+// countMembersByIp in groups.js), which look rows up by IP.
 const POST_MIGRATION_INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_groups_creator_window ON groups(creator_ip, created_at);
+  CREATE INDEX IF NOT EXISTS idx_members_creator ON members(creator_ip);
 `;
 
 // Columns added after the original schema shipped. Re-running is harmless:
@@ -182,8 +199,9 @@ export function openDb(dbPath = DEFAULT_DB_PATH) {
 // keep), and the admin "delete group" action.
 export function deleteGroupCascade(db, groupId) {
   db.transaction(() => {
-    db.prepare('DELETE FROM votes   WHERE group_id = ?').run(groupId);
-    db.prepare('DELETE FROM members WHERE group_id = ?').run(groupId);
+    db.prepare('DELETE FROM votes     WHERE group_id = ?').run(groupId);
+    db.prepare('DELETE FROM check_ins WHERE group_id = ?').run(groupId);
+    db.prepare('DELETE FROM members   WHERE group_id = ?').run(groupId);
     db.prepare('DELETE FROM groups  WHERE id = ?').run(groupId);
   })();
 }

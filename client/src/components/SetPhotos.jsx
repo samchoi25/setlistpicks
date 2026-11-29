@@ -39,16 +39,17 @@ const ERRORS = {
   photos_not_open: 'Photos for this act open on its day.',
 };
 
-// A set's photos, this guest's own first. `viewer` lets the server mark which
-// one is theirs (it never sends anyone's member key back).
+// A set's photos from this guest's own crew, theirs first. The server marks
+// which one is theirs (it never sends anyone's member key back).
 export function usePhotos(setId, { groupId, memberKey } = {}) {
   const festival = useFestival();
   const [photos, setPhotos] = useState([]);
   const load = async () => {
-    if (!festival.photos) return; // nothing to fetch for any other festival
+    // Photos are crew-only: with no group (the read-only lineup) there are
+    // none to show.
+    if (!festival.photos || !groupId || !memberKey) return;
     try {
-      const qs = new URLSearchParams({ groupId: groupId ?? '', memberKey: memberKey ?? '' });
-      const res = await fetch(`/api/festivals/${encodeURIComponent(festival.slug)}/sets/${encodeURIComponent(setId)}/photos?${qs}`);
+      const res = await fetch(`/api/groups/${encodeURIComponent(groupId)}/sets/${encodeURIComponent(setId)}/photos?memberKey=${encodeURIComponent(memberKey)}`);
       if (!res.ok) return;
       const list = (await res.json()).photos;
       setPhotos([...list.filter((p) => p.mine), ...list.filter((p) => !p.mine)]);

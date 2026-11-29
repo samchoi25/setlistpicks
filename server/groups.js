@@ -1,7 +1,7 @@
 import { customAlphabet } from 'nanoid';
 import { db as defaultDb, deleteGroupCascade } from './db.js';
 import { getSetById, getFestival, DEFAULT_FESTIVAL_SLUG } from '../shared/festivals/index.js';
-import { hasFestivalEnded, userSetId, userSetRowId } from '../shared/festival.js';
+import { hasFestivalEnded, userSetId, userSetRowId, checkInOpenFor, checkInsEnabled } from '../shared/festival.js';
 
 const newGroupId   = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
 const newMemberId  = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
@@ -10,27 +10,33 @@ const MAX_DISPLAY_NAME_LEN = 50;   // per-member name
 const MAX_GROUP_NAME_LEN   = 100;  // long enough for a funny name, not a novel
 
 /*
- * Group creation is capped per IP over a rolling window, not for all time.
+ * Group and member creation are capped per IP, counting only what's on a
+ * festival that hasn't ended yet — one that's on now, or still to come.
  *
- * It used to be a flat lifetime count, which turned out to be a permanent
- * quota rather than a rate limit: groups are only pruned after 90 days of
- * *inactivity* (see db.js), so anyone who keeps opening their groups keeps
- * them alive and their count only ever climbs. That locks out the most
- * engaged users first, and it got tighter with every festival added — one
- * group per festival already spends a chunk of the allowance before anyone
- * has made a second crew for the same lineup.
- *
- * A window matches what the limit is actually defending against: someone
- * spraying groups in a burst. Twenty-five a day is far past normal use
- * (a person planning every festival on the site with a couple of crews each
- * stays well under it) while still capping abuse at a survivable rate.
+ * Neither is a time window. A rolling window (and before it a flat lifetime
+ * count) kept charging people for crews on festivals long over: groups only
+ * prune after 90 days of *inactivity* (see db.js), so last summer's groups
+ * sat in the count, and every festival added made the allowance tighter.
+ * Counting only live festivals means a group stops costing anything the
+ * moment its festival's last day ends, while one network still can't spray
+ * an unbounded number of groups onto the lineups people are using now.
  */
 const MAX_GROUPS_PER_IP  = 25;
-const GROUP_WINDOW_MS    = 24 * 60 * 60 * 1000;
-
-// Members have no such window: this one counts rows a single IP has created
-// across every group, and 25 is generous for one person joining crews.
+// Across every group on a live festival; 25 is generous for one person
+// joining crews.
 const MAX_MEMBERS_PER_IP = 25;
+
+// Sums per-festival counts, keeping only festivals still on or to come. A
+// slug no longer in the registry at all is a festival that's gone, so it
+// doesn't count either.
+function countOnLiveFestivals(rows, now = new Date()) {
+  let total = 0;
+  for (const { festival_slug: slug, cnt } of rows) {
+    const f = getFestival(slug);
+    if (f && !hasFestivalEnded(f, now)) total += cnt;
+  }
+  return total;
+}
 
 const VALID_SCORES = new Set([0, 1, 3]);
 
@@ -53,7 +59,7 @@ function cleanDisplayName(name, maxLen = MAX_DISPLAY_NAME_LEN) {
 export function createStore(db) {
   const stmts = {
     insertGroup:      db.prepare('INSERT INTO groups (id, name, created_at, last_active, creator_ip, festival_slug) VALUES (?, ?, ?, ?, ?, ?)'),
-    countGroupsByIp:  db.prepare('SELECT COUNT(*) AS cnt FROM groups WHERE creator_ip = ? AND created_at > ?'),
+    countGroupsByIp:  db.prepare('SELECT festival_slug, COUNT(*) AS cnt FROM groups WHERE creator_ip = ? GROUP BY festival_slug'),
     getGroup:         db.prepare('SELECT * FROM groups WHERE id = ?'),
     firstGroupFor:    db.prepare('SELECT * FROM groups WHERE festival_slug = ? ORDER BY created_at, id LIMIT 1'),
     touchGroup:       db.prepare('UPDATE groups SET last_active = ? WHERE id = ?'),
@@ -61,7 +67,12 @@ export function createStore(db) {
 
     getMember:        db.prepare('SELECT * FROM members WHERE group_id = ? AND member_key = ?'),
     getMemberByName:  db.prepare('SELECT * FROM members WHERE group_id = ? AND LOWER(TRIM(display_name)) = LOWER(TRIM(?))'),
-    countMembersByIp: db.prepare('SELECT COUNT(*) AS cnt FROM members WHERE creator_ip = ?'),
+    countMembersByIp: db.prepare(`
+      SELECT g.festival_slug, COUNT(*) AS cnt
+      FROM members m JOIN groups g ON g.id = m.group_id
+      WHERE m.creator_ip = ?
+      GROUP BY g.festival_slug
+    `),
     insertMember:     db.prepare('INSERT INTO members (group_id, member_key, display_name, joined_at, last_seen, creator_ip) VALUES (?, ?, ?, ?, ?, ?)'),
     touchMember:      db.prepare('UPDATE members SET last_seen = ? WHERE group_id = ? AND member_key = ?'),
     updateMemberName: db.prepare('UPDATE members SET display_name = ?, last_seen = ? WHERE group_id = ? AND member_key = ?'),
@@ -87,6 +98,10 @@ export function createStore(db) {
     insertUserSet:     db.prepare('INSERT INTO user_sets (festival_slug, artist, submitted_by, group_id, member_key, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
     deleteUserSet:     db.prepare('DELETE FROM user_sets WHERE id = ?'),
     deleteVotesForSet: db.prepare('DELETE FROM votes WHERE artist_id = ?'),
+    insertCheckIn:     db.prepare('INSERT OR IGNORE INTO check_ins (group_id, member_key, set_id, created_at) VALUES (?, ?, ?, ?)'),
+    deleteCheckIn:     db.prepare('DELETE FROM check_ins WHERE group_id = ? AND member_key = ? AND set_id = ?'),
+    clearCheckIns:     db.prepare('DELETE FROM check_ins WHERE group_id = ? AND member_key = ?'),
+    listCheckIns:      db.prepare('SELECT member_key, set_id, created_at FROM check_ins WHERE group_id = ? ORDER BY created_at'),
     festivalTally:     db.prepare(`
       SELECT v.artist_id, v.score, COUNT(*) AS cnt
       FROM votes v JOIN groups g ON g.id = v.group_id
@@ -119,7 +134,7 @@ export function createStore(db) {
 
     const now = Date.now();
     if (creatorIp) {
-      const { cnt } = stmts.countGroupsByIp.get(creatorIp, now - GROUP_WINDOW_MS);
+      const cnt = countOnLiveFestivals(stmts.countGroupsByIp.all(creatorIp));
       if (cnt >= MAX_GROUPS_PER_IP) return { error: 'rate_limited' };
     }
     const id = newGroupId();
@@ -171,7 +186,7 @@ export function createStore(db) {
 
     // Not for a party: its guests share one network, so one IP is everyone.
     if (creatorIp && !festival?.userSets) {
-      const { cnt } = stmts.countMembersByIp.get(creatorIp);
+      const cnt = countOnLiveFestivals(stmts.countMembersByIp.all(creatorIp));
       if (cnt >= MAX_MEMBERS_PER_IP) return { error: 'rate_limited' };
     }
 
@@ -255,7 +270,46 @@ export function createStore(db) {
       if (!perArtist[row.artist_id]) perArtist[row.artist_id] = [];
       perArtist[row.artist_id].push({ key: m.key, displayName: m.displayName, score: row.score });
     }
-    return { members, perArtist };
+    return { members, perArtist, checkIns: listCheckIns(groupId, memberMap) };
+  }
+
+  // ── Check-ins ────────────────────────────────────────────────────────────────
+
+  // setId → [{ key, displayName, at }], earliest first.
+  function listCheckIns(groupId, memberMap) {
+    memberMap ??= Object.fromEntries(listMembers(groupId).map((m) => [m.key, m]));
+    const out = {};
+    for (const r of stmts.listCheckIns.all(groupId)) {
+      const m = memberMap[r.member_key];
+      if (!m) continue;
+      (out[r.set_id] ??= []).push({ key: m.key, displayName: m.displayName, at: r.created_at });
+    }
+    return out;
+  }
+
+  // A member says they made it to a set. Only a hardcoded set on the group's
+  // own festival, and only while it's on (checkInOpenFor). Checking in twice
+  // is harmless — the first time stands.
+  function checkIn(groupId, memberKey, setId, now = new Date()) {
+    const group = stmts.getGroup.get(groupId);
+    if (!group) return { error: 'group_not_found' };
+    const festival = getFestival(group.festival_slug);
+    if (!checkInsEnabled(festival)) return { error: 'not_allowed' };
+    const set = getSetById(setId);
+    if (!set || set.festivalSlug !== group.festival_slug) return { error: 'invalid_artist' };
+    if (!stmts.getMember.get(groupId, memberKey)) return { error: 'not_a_member' };
+    if (!checkInOpenFor(festival, set, now)) return { error: 'check_in_closed' };
+    stmts.insertCheckIn.run(groupId, memberKey, setId, now.getTime());
+    touch(groupId);
+    return { ok: true };
+  }
+
+  function undoCheckIn(groupId, memberKey, setId) {
+    if (!stmts.getGroup.get(groupId)) return { error: 'group_not_found' };
+    const info = stmts.deleteCheckIn.run(groupId, memberKey, setId);
+    if (!info.changes) return { error: 'not_checked_in' };
+    touch(groupId);
+    return { ok: true };
   }
 
   /*
@@ -268,7 +322,7 @@ export function createStore(db) {
   function getVisibleVotes(groupId) {
     const all = getAllVotes(groupId);
     const festival = getFestival(stmts.getGroup.get(groupId)?.festival_slug);
-    return festival?.secretVotes ? { members: all.members, perArtist: {} } : all;
+    return festival?.secretVotes ? { members: all.members, perArtist: {}, checkIns: {} } : all;
   }
 
   function updateGroupName(groupId, newName) {
@@ -285,6 +339,7 @@ export function createStore(db) {
     const mem = stmts.getMember.get(groupId, memberKey);
     if (!mem) return { error: 'not_a_member' };
     stmts.clearVotes.run(groupId, memberKey);
+    stmts.clearCheckIns.run(groupId, memberKey);
     stmts.deleteMember.run(groupId, memberKey);
     if (stmts.countMembers.get(groupId).cnt === 0) {
       deleteGroupCascade(db, groupId);
@@ -368,6 +423,7 @@ export function createStore(db) {
     getMyVotes, getAllVotes, updateGroupName, removeMember,
     updateMemberDisplayName,
     listUserSets, addUserSet, removeUserSet, festivalTally, getVisibleVotes,
+    checkIn, undoCheckIn, listCheckIns,
   };
 }
 
@@ -378,4 +434,5 @@ export const {
   getMyVotes, getAllVotes, updateGroupName, removeMember,
   updateMemberDisplayName,
   listUserSets, addUserSet, removeUserSet, festivalTally, getVisibleVotes,
+  checkIn, undoCheckIn, listCheckIns,
 } = store;

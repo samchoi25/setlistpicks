@@ -27,7 +27,10 @@ function ordinalSuffix(n) {
 // Every act block, whichever grid it renders in, needs the same per-set vote
 // data plus the handful of callbacks passed straight down from GroupView.
 // Bundled into one helper so each grid body just spreads `voteProps(s)`.
-function makeVoteProps({ myVotes, perArtistRaw, memberKey, memberDisplayName, groupId, onVoteChange, onLongPress, onNotMember, maxPicks }) {
+// One shared empty list, so a block with no check-ins keeps a stable prop.
+const NO_CHECKINS = [];
+
+function makeVoteProps({ myVotes, perArtistRaw, checkIns, memberKey, memberDisplayName, groupId, onVoteChange, onLongPress, onNotMember, maxPicks }) {
   // A maxPicks event (see shared/festivals/lucky-13.js) caps how many sets a
   // guest can vote for; at the cap, an unvoted block refuses a new vote.
   const atPickLimit = maxPicks
@@ -37,6 +40,7 @@ function makeVoteProps({ myVotes, perArtistRaw, memberKey, memberDisplayName, gr
     myVote: myVotes[s.id] || 0,
     atPickLimit,
     groupVotes: perArtistRaw[s.id] || [],
+    checkIns: checkIns?.[s.id] || NO_CHECKINS,
     memberKey, memberDisplayName, groupId, onVoteChange, onLongPress, onNotMember,
   });
 }
@@ -170,7 +174,7 @@ function FlowLineupBody({ daySets, voteProps }) {
   );
 }
 
-function DayGrid({ day, myVotes, perArtistRaw, memberKey, memberDisplayName, groupId, onVoteChange, onLongPress, onNotMember }) {
+function DayGrid({ day, myVotes, perArtistRaw, checkIns, memberKey, memberDisplayName, groupId, onVoteChange, onLongPress, onNotMember }) {
   const festival = useFestival();
   const { SCHEDULE } = festival;
   const daySets = SCHEDULE.filter((s) => s.dayId === day.id);
@@ -186,7 +190,7 @@ function DayGrid({ day, myVotes, perArtistRaw, memberKey, memberDisplayName, gro
   const dayDate = day.dateLabel ?? `${dayMonth} ${dayNum}${ordinalSuffix(dayNum)}`;
 
   const voteProps = makeVoteProps({
-    myVotes, perArtistRaw, memberKey, memberDisplayName, groupId, onVoteChange, onLongPress, onNotMember,
+    myVotes, perArtistRaw, checkIns, memberKey, memberDisplayName, groupId, onVoteChange, onLongPress, onNotMember,
     maxPicks: festival.maxPicks,
   });
 
@@ -241,7 +245,7 @@ function DayGrid({ day, myVotes, perArtistRaw, memberKey, memberDisplayName, gro
 const lastScrollKey = (slug) => `brsp.lastScroll.v2.${slug}`;
 
 export default function ScheduleGrid({
-  myVotes, perArtistRaw, memberKey, memberDisplayName,
+  myVotes, perArtistRaw, checkIns, memberKey, memberDisplayName,
   groupId, activeDay, setActiveDay, onVoteChange, onLongPress, onNotMember,
 }) {
   const { DAYS, slug } = useFestival();
@@ -300,6 +304,7 @@ export default function ScheduleGrid({
           day={day}
           myVotes={myVotes}
           perArtistRaw={perArtistRaw}
+          checkIns={checkIns}
           memberKey={memberKey}
           memberDisplayName={memberDisplayName}
           groupId={groupId}

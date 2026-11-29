@@ -36,6 +36,21 @@ export function WashSvg({ data }) {
   );
 }
 
+// How many of the group have checked in to a set (see CheckIn.jsx) — a pin
+// and a count in the block's corner. Names live in the long-press popup.
+export function CheckInBadge({ checkIns }) {
+  if (!checkIns?.length) return null;
+  const names = checkIns.map((c) => c.displayName).join(', ');
+  return (
+    <span className="checkin-badge" title={`Checked in: ${names}`} aria-label={`${checkIns.length} checked in`}>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 22s-7-6-7-12a7 7 0 0 1 14 0c0 6-7 12-7 12zm0-9.2a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z" />
+      </svg>
+      {checkIns.length}
+    </span>
+  );
+}
+
 export function GroupVotesEl({ votes, myVote, memberKey, memberDisplayName }) {
   // A maxPicks event (see shared/festivals/lucky-13.js) marks a like with a
   // heart rather than the Want check.

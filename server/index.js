@@ -20,6 +20,8 @@ import {
   addUserSet,
   removeUserSet,
   getVisibleVotes,
+  checkIn,
+  undoCheckIn,
 } from './groups.js';
 import { recordRequestVisit } from './visits.js';
 import { photoStore, MAX_PHOTO_BYTES } from './photos.js';
@@ -192,6 +194,26 @@ app.post('/api/groups/:groupId/votes/:memberKey', (req, res) => {
   res.json(result);
 });
 
+// ─── Check-ins ────────────────────────────────────────────────────────────────
+// A member says they made it to a set (checkInOpenFor in shared/festival.js).
+// Everyone's check-ins ride along in the votes payload, so the group sees
+// them arrive live.
+app.post('/api/groups/:groupId/check-ins/:memberKey', (req, res) => {
+  const result = checkIn(req.params.groupId, req.params.memberKey, req.body?.setId);
+  if (result.error === 'group_not_found') return res.status(404).json(result);
+  if (result.error) return res.status(400).json(result);
+  broadcastVotes(req.params.groupId);
+  res.json({ ...result, checkIns: visibleVotes(req.params.groupId).checkIns });
+});
+
+app.delete('/api/groups/:groupId/check-ins/:memberKey', (req, res) => {
+  const result = undoCheckIn(req.params.groupId, req.params.memberKey, req.body?.setId);
+  if (result.error === 'group_not_found') return res.status(404).json(result);
+  if (result.error) return res.status(400).json(result);
+  broadcastVotes(req.params.groupId);
+  res.json({ ...result, checkIns: visibleVotes(req.params.groupId).checkIns });
+});
+
 // ─── Guest-entered sets (userSets events, e.g. cocktails at a party) ─────────
 // The list is public and carries no votes; adding needs a member of a group
 // on that festival, and only the guest who entered a set can withdraw it.
@@ -226,8 +248,9 @@ app.delete('/api/groups/:groupId/user-sets/:setId', (req, res) => {
 
 // ─── Set photos (photos: true events, e.g. Lucky 13's cocktails) ────────────
 // Upload is the raw image as the request body — the client has already
-// shrunk it — from a member of a group on that festival. The list and the
-// images themselves are public to anyone with the event link, like the sets.
+// shrunk it — from a member of a group on that festival. Only that group's
+// members can list a set's photos; an image itself is fetched by its
+// unguessable id, which only that list hands out.
 app.post(
   '/api/groups/:groupId/sets/:setId/photos',
   express.raw({ type: () => true, limit: MAX_PHOTO_BYTES }),
@@ -246,13 +269,12 @@ app.delete('/api/groups/:groupId/sets/:setId/photos', (req, res) => {
   res.json(result);
 });
 
-app.get('/api/festivals/:slug/sets/:setId/photos', (req, res) => {
-  const festival = getFestival(req.params.slug);
-  if (!festival?.photos) return res.status(404).json({ error: 'unknown_festival' });
-  const viewer = { groupId: String(req.query.groupId ?? ''), memberKey: String(req.query.memberKey ?? '') };
-  const photos = photoStore.listPhotos(festival.slug, req.params.setId, viewer)
-    .map((p) => ({ ...p, url: `/api/photos/${p.id}` }));
-  res.json({ photos });
+// Your own crew's photos of a set only — see listGroupPhotos in photos.js.
+app.get('/api/groups/:groupId/sets/:setId/photos', (req, res) => {
+  const result = photoStore.listGroupPhotos(req.params.groupId, String(req.query.memberKey ?? ''), req.params.setId);
+  if (result.error === 'group_not_found') return res.status(404).json(result);
+  if (result.error) return res.status(403).json(result);
+  res.json({ photos: result.photos.map((p) => ({ ...p, url: `/api/photos/${p.id}` })) });
 });
 
 app.get('/api/photos/:id', (req, res) => {

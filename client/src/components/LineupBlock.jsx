@@ -1,6 +1,6 @@
 import React from 'react';
 import { stageBlockInk } from '../../../shared/theme.js';
-import { useVoteBlock, WashSvg, GroupVotesEl, ArtistNames, scoreClass, washBehindClass } from './blockShared.jsx';
+import { useVoteBlock, WashSvg, GroupVotesEl, CheckInBadge, ArtistNames, scoreClass, washBehindClass } from './blockShared.jsx';
 import { useFestival } from '../festival-context.jsx';
 
 // An act with no set time yet — used for both untimed layouts (see
@@ -13,7 +13,7 @@ import { useFestival } from '../festival-context.jsx';
 //    places blocks itself in document order (already alphabetical), for a
 //    day with no stages announced at all.
 const LineupBlock = React.memo(function LineupBlock({
-  s, stage, flowColumn, flowRow, myVote, groupVotes, memberKey, memberDisplayName,
+  s, stage, flowColumn, flowRow, myVote, groupVotes, checkIns, memberKey, memberDisplayName,
   groupId, onVoteChange, onLongPress, onNotMember, atPickLimit,
 }) {
   const { washDataRef, online, ended, handleClick, startLongPress, cancelLongPress, handlePointerUp, longPressFired } =
@@ -41,6 +41,7 @@ const LineupBlock = React.memo(function LineupBlock({
           shared/festivals/lucky-13.js). Hardcoded sets carry no submitter. */}
       {s.submittedBy && <span className="block-submitter">by {s.submittedBy}</span>}
       <WashSvg data={washDataRef.current} />
+      <CheckInBadge checkIns={checkIns} />
       <GroupVotesEl
         votes={groupVotes}
         myVote={myVote}
@@ -53,6 +54,7 @@ const LineupBlock = React.memo(function LineupBlock({
   prev.myVote        === next.myVote &&
   prev.atPickLimit   === next.atPickLimit &&
   prev.groupVotes    === next.groupVotes &&
+  prev.checkIns      === next.checkIns &&
   prev.memberDisplayName === next.memberDisplayName &&
   prev.onNotMember   === next.onNotMember &&
   prev.stage         === next.stage &&

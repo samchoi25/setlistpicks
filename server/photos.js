@@ -12,7 +12,8 @@ import { userSetRowId, photosOpenFor, photosExpireAt } from '../shared/festival.
  * shrinks each picture before sending it, so these are a few hundred KB.
  *
  * Bytes go to disk under PHOTO_DIR, named by an unguessable id; the database
- * row ties that id to a set and an uploader. Only real images are accepted —
+ * row ties that id to a set and an uploader. Guests only ever list their own
+ * group's photos (listGroupPhotos). Only real images are accepted —
  * the type is read from the file's own leading bytes, not from what the
  * request claims.
  */
@@ -40,6 +41,7 @@ export function createPhotoStore(db, dir = PHOTO_DIR) {
     insert:      db.prepare(`INSERT INTO set_photos (id, festival_slug, set_id, group_id, member_key, uploaded_by, mime, bytes, created_at)
                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     listForSet:  db.prepare('SELECT id, uploaded_by, group_id, member_key, created_at FROM set_photos WHERE festival_slug = ? AND set_id = ? ORDER BY created_at'),
+    listForGroupSet: db.prepare('SELECT id, uploaded_by, group_id, member_key, created_at FROM set_photos WHERE festival_slug = ? AND set_id = ? AND group_id = ? ORDER BY created_at'),
     mineForSet:  db.prepare('SELECT id FROM set_photos WHERE festival_slug = ? AND set_id = ? AND group_id = ? AND member_key = ?'),
     deleteOne:   db.prepare('DELETE FROM set_photos WHERE id = ?'),
     get:         db.prepare('SELECT * FROM set_photos WHERE id = ?'),
@@ -104,13 +106,31 @@ export function createPhotoStore(db, dir = PHOTO_DIR) {
 
   // `viewer` ({ groupId, memberKey }) marks that guest's own photo as mine —
   // a flag, so the list never hands out anyone's member key.
+  const toListed = (viewer) => (r) => ({
+    id: r.id,
+    uploadedBy: r.uploaded_by,
+    createdAt: r.created_at,
+    mine: Boolean(viewer.memberKey) && r.group_id === viewer.groupId && r.member_key === viewer.memberKey,
+  });
+
+  // Every group's photos of a set — for the server's own use, never a guest.
   function listPhotos(festivalSlug, setId, viewer = {}) {
-    return stmts.listForSet.all(festivalSlug, setId).map((r) => ({
-      id: r.id,
-      uploadedBy: r.uploaded_by,
-      createdAt: r.created_at,
-      mine: Boolean(viewer.memberKey) && r.group_id === viewer.groupId && r.member_key === viewer.memberKey,
-    }));
+    return stmts.listForSet.all(festivalSlug, setId).map(toListed(viewer));
+  }
+
+  /*
+   * What a guest sees: their own crew's photos of a set, and no one else's.
+   * A photo taken at a set says where someone is standing right now (see
+   * check-in, CheckIn.jsx), so it stays inside the group it was taken in —
+   * only a member of that group can list them. A party (Lucky 13) is one
+   * group, so every guest there still sees every cocktail photo.
+   */
+  function listGroupPhotos(groupId, memberKey, setId) {
+    const group = stmts.getGroup.get(groupId);
+    if (!group) return { error: 'group_not_found' };
+    if (!stmts.getMember.get(groupId, memberKey)) return { error: 'not_a_member' };
+    const rows = stmts.listForGroupSet.all(group.festival_slug, setId, groupId);
+    return { photos: rows.map(toListed({ groupId, memberKey })) };
   }
 
   // A guest takes back their own photo of a set. Only ever theirs: the
@@ -162,7 +182,7 @@ export function createPhotoStore(db, dir = PHOTO_DIR) {
     return removed;
   }
 
-  return { addPhoto, listPhotos, getPhotoFile, removePhotosForSet, removeMyPhoto, pruneEndedEventPhotos };
+  return { addPhoto, listPhotos, listGroupPhotos, getPhotoFile, removePhotosForSet, removeMyPhoto, pruneEndedEventPhotos };
 }
 
 export const photoStore = createPhotoStore(defaultDb);

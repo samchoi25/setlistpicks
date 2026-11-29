@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { openDb, pruneStaleGroups, deleteEmptyGroups, MIGRATIONS } from '../server/db.js';
 import { createStore } from '../server/groups.js';
-import { getFestival, DEFAULT_FESTIVAL_SLUG, LEGACY_FESTIVAL_SLUG } from '../shared/festivals/index.js';
-import { festivalStartsAt } from '../shared/festival.js';
+import { getFestival, listFestivals, DEFAULT_FESTIVAL_SLUG, LEGACY_FESTIVAL_SLUG } from '../shared/festivals/index.js';
+import { festivalStartsAt, hasFestivalEnded } from '../shared/festival.js';
 
 const festival = getFestival(DEFAULT_FESTIVAL_SLUG);
 const setId = (n = 0) => festival.SCHEDULE[n].id;
@@ -301,39 +301,55 @@ test('the cap is per IP, not global', () => {
   assert.ok(store.createGroup({ groupName: 'Crew', creatorIp: '5.6.7.8' }).id);
 });
 
-test('the cap is a rolling 24h window, not a lifetime quota', () => {
-  // The whole point of the window: an IP that filled its allowance yesterday
-  // is not locked out today. Groups only prune after 90 days of inactivity,
-  // so without this an active user's count would climb and never come down.
+// Some festival in the registry whose last day has passed, for groups the
+// limit should no longer count. createGroup refuses an ended festival, so
+// these rows go straight into the table.
+const endedFestival = listFestivals().find((f) => hasFestivalEnded(f));
+function insertEndedGroup(db, ip, n = 1) {
+  const ins = db.prepare('INSERT INTO groups (id, name, created_at, last_active, creator_ip, festival_slug) VALUES (?, ?, ?, ?, ?, ?)');
+  const ids = [];
+  for (let i = 0; i < n; i++) {
+    const id = `ended${ip.replace(/\D/g, '')}x${i}`;
+    ins.run(id, 'Old Crew', Date.now(), Date.now(), ip, endedFestival.slug);
+    ids.push(id);
+  }
+  return ids;
+}
+
+test('the cap counts only groups on festivals that have not ended', { skip: !endedFestival }, () => {
+  // Last season's crews must not use up this season's allowance: groups only
+  // prune after 90 days of inactivity, so they'd otherwise sit in the count.
   const { db, store } = fresh();
-  for (let i = 0; i < 25; i++) store.createGroup({ groupName: 'Crew', creatorIp: '1.2.3.4' });
+  insertEndedGroup(db, '1.2.3.4', 40);
+  for (let i = 0; i < 25; i++) {
+    assert.ok(store.createGroup({ groupName: 'Crew', creatorIp: '1.2.3.4' }).id, `group ${i}`);
+  }
   assert.deepEqual(
     store.createGroup({ groupName: 'Crew', creatorIp: '1.2.3.4' }),
     { error: 'rate_limited' },
-    'capped while the window is full',
-  );
-
-  // Age every existing group past the window. last_active is left alone —
-  // these are still live groups, they just weren't created today.
-  const dayAgo = Date.now() - 25 * 60 * 60 * 1000;
-  db.prepare('UPDATE groups SET created_at = ?').run(dayAgo);
-
-  assert.ok(
-    store.createGroup({ groupName: 'Crew', creatorIp: '1.2.3.4' }).id,
-    'yesterday\'s groups no longer count against today',
+    'live groups still count',
   );
 });
 
-test('groups created just inside the window still count', () => {
-  // Guards the boundary from being written as `>=` on the wrong side, which
-  // would quietly let an IP create 25 groups every instant.
+test('the cap is not a time window: old groups on a live festival still count', () => {
   const { db, store } = fresh();
   for (let i = 0; i < 25; i++) store.createGroup({ groupName: 'Crew', creatorIp: '1.2.3.4' });
-  db.prepare('UPDATE groups SET created_at = ?').run(Date.now() - 23 * 60 * 60 * 1000);
+  db.prepare('UPDATE groups SET created_at = ?').run(Date.now() - 30 * 24 * 60 * 60 * 1000);
   assert.deepEqual(
     store.createGroup({ groupName: 'Crew', creatorIp: '1.2.3.4' }),
     { error: 'rate_limited' },
   );
+});
+
+test('the member cap counts only groups on festivals that have not ended', { skip: !endedFestival }, () => {
+  const { db, store } = fresh();
+  const ins = db.prepare('INSERT INTO members (group_id, member_key, display_name, joined_at, last_seen, creator_ip) VALUES (?, ?, ?, ?, ?, ?)');
+  insertEndedGroup(db, '9.9.9.9', 30).forEach((gid, i) => ins.run(gid, `k${i}`, `Old ${i}`, 0, 0, '1.2.3.4'));
+  const group = store.createGroup({ groupName: 'Crew' });
+  for (let i = 0; i < 25; i++) {
+    assert.ok(store.joinGroup(group.id, `Friend ${i}`, '1.2.3.4').member, `member ${i}`);
+  }
+  assert.deepEqual(store.joinGroup(group.id, 'One too many', '1.2.3.4'), { error: 'rate_limited' });
 });
 
 test('a request with no IP is not rate limited', () => {

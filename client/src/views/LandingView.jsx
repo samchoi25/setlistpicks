@@ -104,6 +104,7 @@ export default function LandingView() {
           <li><strong>Pick</strong> a festival below and mark the acts you want or must see.</li>
           <li><strong>Share</strong> your crew&rsquo;s link. Friends join with one tap, no account.</li>
           <li><strong>Plan</strong> the day from one grid that shows who wants to see what.</li>
+          <li><strong>Check in</strong> when you make it to a set, and add a photo of your view of the stage.</li>
         </ul>
       </header>
 

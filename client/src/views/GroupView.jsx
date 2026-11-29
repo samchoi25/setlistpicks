@@ -24,6 +24,7 @@ export default function GroupView({
   const festival = useFestival();
   const [myVotes,          setMyVotes]          = useState({});
   const [perArtistRaw,     setPerArtistRaw]     = useState({});
+  const [checkIns,         setCheckIns]         = useState({}); // setId → [{ key, displayName, at }]
   const [mutedMembers,     setMutedMembers]     = useState(groupMeta?.members || []);
   const [groupName,        setGroupName]        = useState(groupMeta?.name || 'Golden Gate Crew');
   const [memberDisplayName, setMemberDisplayName] = useState(member.displayName);
@@ -58,9 +59,10 @@ export default function GroupView({
   // first push. Same offline-cache fallback as above.
   useEffect(() => {
     api.allVotes(groupId)
-      .then(({ members, perArtist }) => {
+      .then(({ members, perArtist, checkIns: ci }) => {
         if (members) setMutedMembers(members);
         setPerArtistRaw(perArtist || {});
+        setCheckIns(ci || {});
       })
       .catch(console.error); // the WS will fill this in once it connects
   }, [groupId]);
@@ -99,9 +101,14 @@ export default function GroupView({
                 ...(msg.members ? { members: msg.members } : null),
               });
             }
+            if (msg.checkIns) setCheckIns(msg.checkIns);
             if (msg.perArtist) {
               setPerArtistRaw(msg.perArtist);
-              mergeIntoCache(`/api/groups/${groupId}/votes`, { perArtist: msg.perArtist, ...(msg.members ? { members: msg.members } : null) });
+              mergeIntoCache(`/api/groups/${groupId}/votes`, {
+                perArtist: msg.perArtist,
+                ...(msg.checkIns ? { checkIns: msg.checkIns } : null),
+                ...(msg.members ? { members: msg.members } : null),
+              });
 
               // Sync my own votes from the broadcast — this is what makes the
               // show-block highlight update when the same account votes from
@@ -176,7 +183,11 @@ export default function GroupView({
   // ── Long-press popup ─────────────────────────────────────────────────────────
   const handleLongPress = useCallback((artistId, artistName, artists) => {
     setPopup({ id: artistId, artist: artistName, artists: artists ?? [artistName] });
-  }, []);
+    // Live sync is off for most festivals, so pick up who has checked in
+    // since the page loaded — that's what the popup is opened to see. Only
+    // check-ins: votes have their own optimistic state not to clobber.
+    api.allVotes(groupId).then(({ checkIns: ci }) => { if (ci) setCheckIns(ci); }).catch(() => {});
+  }, [groupId]);
 
   // ── Name prompt dismiss ──────────────────────────────────────────────────────
   function handleNameDismiss(newName) {
@@ -255,6 +266,7 @@ export default function GroupView({
       {!headerEditing && <ScheduleGrid
         myVotes={myVotes}
         perArtistRaw={perArtistRaw}
+        checkIns={checkIns}
         memberKey={member.key}
         memberDisplayName={memberDisplayName}
         groupId={groupId}
@@ -308,6 +320,8 @@ export default function GroupView({
           votes={popupVotes}
           memberKey={member.key}
           groupId={groupId}
+          checkIns={checkIns[popup.id]}
+          onCheckInsChange={setCheckIns}
           onClose={() => setPopup(null)}
         />
 

@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import Modal from './Modal.jsx';
 import { useFestival } from '../festival-context.jsx';
-import { photosOpenFor } from '../../../shared/festival.js';
+import { photosOpenFor, checkInOpenFor } from '../../../shared/festival.js';
+import { api } from '../api.js';
 import { CameraButton, CameraView, PhotoGrid, usePhotos, deleteMyPhoto } from './SetPhotos.jsx';
+import CheckIn from './CheckIn.jsx';
 
 function initials(name) {
   return name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -51,7 +53,10 @@ function ListenLinks({ name, links, showName }) {
   );
 }
 
-export default function ArtistPopup({ artistId, artistName, artists, votes, memberKey, groupId, onClose }) {
+export default function ArtistPopup({
+  artistId, artistName, artists, votes, memberKey, groupId, onClose,
+  checkIns = [], onCheckInsChange,
+}) {
   const festival = useFestival();
   const { photos, reload } = usePhotos(artistId, { groupId, memberKey });
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -60,6 +65,19 @@ export default function ArtistPopup({ artistId, artistName, artists, votes, memb
   // already taken stay visible either way.
   const canTakePhoto = Boolean(groupId)
     && photosOpenFor(festival, festival.SCHEDULE_BY_ID[artistId]?.dayId);
+  // Check-in is open while the set is on (checkInOpenFor); a photo taken then
+  // is the guest's view from the crowd, so it checks them in too.
+  const set = festival.SCHEDULE_BY_ID[artistId];
+  const checkInOpen = Boolean(groupId) && checkInOpenFor(festival, set);
+  const checkedIn = checkIns.some((c) => c.key === memberKey);
+  async function afterPhoto() {
+    reload();
+    if (!checkInOpen || checkedIn) return;
+    try {
+      const { checkIns: next } = await api.checkIn(groupId, memberKey, artistId);
+      onCheckInsChange?.(next ?? {});
+    } catch { /* the photo is saved either way */ }
+  }
   const musts = votes.filter((v) => v.score === 3);
   const wants = votes.filter((v) => v.score === 1);
   const names = artists?.length ? artists : [artistName];
@@ -71,13 +89,19 @@ export default function ArtistPopup({ artistId, artistName, artists, votes, memb
         {canTakePhoto && !cameraOpen && (
           <CameraButton setId={artistId} groupId={groupId} memberKey={memberKey}
             hasPhoto={photos.some((p) => p.mine)}
-            onUploaded={reload} onOpenCamera={() => setCameraOpen(true)} />
+            onUploaded={afterPhoto} onOpenCamera={() => setCameraOpen(true)} />
         )}
       </div>
       {canTakePhoto && cameraOpen && (
         <CameraView setId={artistId} groupId={groupId} memberKey={memberKey}
-          onDone={() => { setCameraOpen(false); reload(); }}
+          onDone={() => { setCameraOpen(false); afterPhoto(); }}
           onCancel={() => setCameraOpen(false)} />
+      )}
+      {!cameraOpen && (
+        <CheckIn setId={artistId} groupId={groupId} memberKey={memberKey}
+          checkIns={checkIns} open={checkInOpen}
+          hasPhoto={photos.some((p) => p.mine)} canTakePhoto={canTakePhoto}
+          onChange={onCheckInsChange} onAddPhoto={() => setCameraOpen(true)} />
       )}
       {festival.photos && !cameraOpen && (
         <PhotoGrid

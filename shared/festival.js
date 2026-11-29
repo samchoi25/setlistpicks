@@ -111,6 +111,36 @@ export function photosExpireAt(festival) {
   return new Date(festivalEndsAt(festival).getTime() + PHOTO_LATE_HOURS * HOUR_MS);
 }
 
+/*
+ * Check-in: a guest says "I made it" to a set, and can add a photo of where
+ * they're standing. Open from a little before the set starts until a little
+ * after it ends, by the festival's own clock — early enough to claim a spot,
+ * late enough to check in on the walk out. An act with no published time
+ * (an untimed lineup) is open its whole day, like its photos.
+ *
+ * Not for a party (userSets — Lucky 13's "acts" are cocktails): there's no
+ * set to be at. The client uses this to show the button; the server uses it
+ * to accept the check-in.
+ */
+export const CHECKIN_EARLY_MIN = 30;
+export const CHECKIN_LATE_MIN = 30;
+const MIN_MS = 60 * 1000;
+
+export function checkInsEnabled(festival) {
+  return Boolean(festival) && !festival.userSets && festival.checkIns !== false;
+}
+
+export function checkInOpenFor(festival, set, now = new Date()) {
+  if (!checkInsEnabled(festival) || !set) return false;
+  const day = festival.days.find((d) => d.id === set.dayId);
+  if (!day) return false;
+  if (!set.timed) return photosOpenFor({ ...festival, photos: true, photosAnytime: false }, set.dayId, now);
+  const midnight = dayStartsAt(festival, day).getTime();
+  const t = now.getTime();
+  return t >= midnight + (set.startMin - CHECKIN_EARLY_MIN) * MIN_MS
+      && t <  midnight + (set.endMin + CHECKIN_LATE_MIN) * MIN_MS;
+}
+
 export function hasFestivalEnded(festival, now = new Date()) {
   return now.getTime() > festivalEndsAt(festival).getTime();
 }

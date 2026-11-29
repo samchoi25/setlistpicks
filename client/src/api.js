@@ -76,4 +76,10 @@ export const api = {
     req('POST', `/api/groups/${id}/user-sets`, { memberKey, artist }),
   removeUserSet: (id, memberKey, setId) =>
     req('DELETE', `/api/groups/${id}/user-sets/${encodeURIComponent(setId)}`, { memberKey }),
+  // Check-ins: "I made it to this set". Each resolves to the group's
+  // check-ins as they now stand.
+  checkIn: (id, memberKey, setId) =>
+    req('POST', `/api/groups/${id}/check-ins/${encKey(memberKey)}`, { setId }),
+  undoCheckIn: (id, memberKey, setId) =>
+    req('DELETE', `/api/groups/${id}/check-ins/${encKey(memberKey)}`, { setId }),
 };

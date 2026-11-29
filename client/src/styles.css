@@ -846,6 +846,31 @@ button.brand-title-option:hover {
   margin-top: 1px;
 }
 
+/* How many of the group checked in (CheckInBadge in blockShared.jsx). In the
+   block's flow under the time rather than overlaid, so it never lands on the
+   name or the vote icons in the bottom corner. */
+.show-block .checkin-badge {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 1px 5px 1px 3px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--block-fg, var(--block-ink));
+  background: color-mix(in srgb, var(--block-fg, var(--block-ink)) 18%, transparent);
+  pointer-events: none;
+}
+.show-block .checkin-badge svg {
+  width: 10px;
+  height: 10px;
+}
+
 /* ─── Vote mark overlays ─────────────────────────────────────────── */
 /*
  * .wash is now an inline SVG (see makeWashSvg in group.js).
@@ -1912,6 +1937,49 @@ input[type="text"].is-tight {
   }
 }
 
+/* ─── Check-in (long-press popup — CheckIn.jsx) ─────────────────────────── */
+.checkin {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.checkin svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.checkin-btn {
+  width: 100%;
+}
+.checkin-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2-5);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.checkin-mine-label,
+.checkin-who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+.checkin-who {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.checkin-mine-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 /* ─── Set photos (long-press popup, photos: true events — SetPhotos.jsx) ── */
 .photo-camera-btn {
   display: inline-flex;
@@ -2147,6 +2215,9 @@ input[type="text"].is-tight {
   color: var(--ink-soft);
 }
 .landing-steps strong {
+  /* Fixed width so the four step descriptions line up in a column. */
+  display: inline-block;
+  min-width: 6.6em;
   color: var(--ink);
   font-weight: 800;
   text-transform: uppercase;

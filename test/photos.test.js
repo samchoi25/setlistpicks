@@ -72,6 +72,31 @@ test('the server refuses a festival photo outside its act\'s day', () => {
   assert.ok(photos.addPhoto(group.id, member.key, set.id, JPEG, new Date(dayStart.getTime() + 3600e3)).photo);
 });
 
+test('a guest only sees their own crew\'s photos of a set', () => {
+  const db = openDb(':memory:');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'setlist-photos-'));
+  const store = createStore(db);
+  const photos = createPhotoStore(db, dir);
+  const f = listFestivals().find((x) => !x.photosAnytime && !hasFestivalEnded(x) && !x.unlisted);
+  const set = f.SCHEDULE[0];
+  const during = new Date(dayStartsAt(f, f.days.find((d) => d.id === set.dayId)).getTime() + 3600e3);
+  const ours = store.createGroup({ festivalSlug: f.slug });
+  const theirs = store.createGroup({ festivalSlug: f.slug });
+  const sam = store.joinGroup(ours.id, 'Sam').member;
+  const alex = store.joinGroup(ours.id, 'Alex').member;
+  const stranger = store.joinGroup(theirs.id, 'Stranger').member;
+  photos.addPhoto(ours.id, alex.key, set.id, JPEG, during);
+  photos.addPhoto(theirs.id, stranger.key, set.id, PNG, during);
+
+  const forSam = photos.listGroupPhotos(ours.id, sam.key, set.id);
+  assert.deepEqual(forSam.photos.map((p) => p.uploadedBy), ['Alex']);
+  assert.deepEqual(photos.listGroupPhotos(theirs.id, stranger.key, set.id).photos.map((p) => p.uploadedBy), ['Stranger']);
+  // Knowing a group's id isn't enough: only its members can list.
+  assert.deepEqual(photos.listGroupPhotos(ours.id, stranger.key, set.id), { error: 'not_a_member' });
+  assert.deepEqual(photos.listGroupPhotos(ours.id, '', set.id), { error: 'not_a_member' });
+  assert.deepEqual(photos.listGroupPhotos('nope', sam.key, set.id), { error: 'group_not_found' });
+});
+
 test('image type comes from the bytes, not the label', () => {
   assert.equal(sniffImageType(JPEG), 'image/jpeg');
   assert.equal(sniffImageType(PNG), 'image/png');
