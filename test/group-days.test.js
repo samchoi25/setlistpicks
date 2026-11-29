@@ -114,3 +114,22 @@ test('festival groups get no creator secret and can\'t be deleted this way', (t)
   assert.equal(g.creatorToken, undefined);
   assert.equal(store.deleteEvent(g.id, 'anything').error, 'not_allowed');
 });
+
+test('a guest-made event counts toward the per-network cap only until its own dates are over', (t) => {
+  const store = fresh(t);
+  const ip = '9.9.9.9';
+  for (let i = 0; i < 25; i++) {
+    assert.ok(store.createGroup({ groupName: `E${i}`, festivalSlug: 'all-day', dates: ['2026-12-04'], creatorIp: ip, now: NOW }).id);
+  }
+  assert.equal(
+    store.createGroup({ groupName: 'One more', festivalSlug: 'all-day', dates: ['2026-12-10'], creatorIp: ip, now: NOW }).error,
+    'rate_limited',
+  );
+  // Once Dec 4 is over everywhere, those 25 no longer count.
+  const later = new Date('2026-12-06T00:00:00Z');
+  mock.timers.setTime(later.getTime());
+  const g = store.createGroup({ groupName: 'Next', festivalSlug: 'all-day', dates: ['2026-12-10'], creatorIp: ip, now: later });
+  assert.ok(g.id);
+  // Members are counted the same way.
+  assert.ok(store.joinGroup(g.id, 'Alex', ip).member);
+});

@@ -35,10 +35,17 @@ const MAX_MEMBERS_PER_IP = 25;
 // Sums per-festival counts, keeping only festivals still on or to come. A
 // slug no longer in the registry at all is a festival that's gone, so it
 // doesn't count either.
+//
+// Rows come grouped by event_dates as well: a guest-made all-day event
+// (shared/festivals/all-day.js) shares one slug with every other, and that
+// shell never ends, so each is judged by its own last date instead — once
+// its days are over it stops counting, the same as a festival's group.
 function countOnLiveFestivals(rows, now = new Date()) {
   let total = 0;
-  for (const { festival_slug: slug, cnt } of rows) {
-    const f = getFestival(slug);
+  for (const { festival_slug: slug, event_dates: eventDates, cnt } of rows) {
+    let dates = null;
+    try { dates = eventDates ? JSON.parse(eventDates) : null; } catch { /* unreadable: judge by the shell */ }
+    const f = withGroupDays(getFestival(slug), dates);
     if (f && !hasFestivalEnded(f, now)) total += cnt;
   }
   return total;
@@ -65,7 +72,7 @@ function cleanDisplayName(name, maxLen = MAX_DISPLAY_NAME_LEN) {
 export function createStore(db) {
   const stmts = {
     insertGroup:      db.prepare('INSERT INTO groups (id, name, created_at, last_active, creator_ip, festival_slug, event_dates, creator_token_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
-    countGroupsByIp:  db.prepare('SELECT festival_slug, COUNT(*) AS cnt FROM groups WHERE creator_ip = ? GROUP BY festival_slug'),
+    countGroupsByIp:  db.prepare('SELECT festival_slug, event_dates, COUNT(*) AS cnt FROM groups WHERE creator_ip = ? GROUP BY festival_slug, event_dates'),
     getGroup:         db.prepare('SELECT * FROM groups WHERE id = ?'),
     firstGroupFor:    db.prepare('SELECT * FROM groups WHERE festival_slug = ? ORDER BY created_at, id LIMIT 1'),
     touchGroup:       db.prepare('UPDATE groups SET last_active = ? WHERE id = ?'),
@@ -74,10 +81,10 @@ export function createStore(db) {
     getMember:        db.prepare('SELECT * FROM members WHERE group_id = ? AND member_key = ?'),
     getMemberByName:  db.prepare('SELECT * FROM members WHERE group_id = ? AND LOWER(TRIM(display_name)) = LOWER(TRIM(?))'),
     countMembersByIp: db.prepare(`
-      SELECT g.festival_slug, COUNT(*) AS cnt
+      SELECT g.festival_slug, g.event_dates, COUNT(*) AS cnt
       FROM members m JOIN groups g ON g.id = m.group_id
       WHERE m.creator_ip = ?
-      GROUP BY g.festival_slug
+      GROUP BY g.festival_slug, g.event_dates
     `),
     insertMember:     db.prepare('INSERT INTO members (group_id, member_key, display_name, joined_at, last_seen, creator_ip) VALUES (?, ?, ?, ?, ?, ?)'),
     touchMember:      db.prepare('UPDATE members SET last_seen = ? WHERE group_id = ? AND member_key = ?'),
