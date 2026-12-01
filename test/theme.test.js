@@ -190,6 +190,8 @@ test('resolveTheme: font keys resolve to stacks, colours pass through', () => {
   assert.deepEqual(resolveTheme(themed), {
     '--bg': '#EAF4F6',
     '--font-display': FONT_STACKS.anton,
+    // The base template's poster face follows a festival's own display face.
+    '--font-poster': FONT_STACKS.anton,
   });
 });
 

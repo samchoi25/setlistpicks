@@ -97,6 +97,7 @@ export const FONT_STACKS = Object.freeze({
   montserrat: "'Montserrat', system-ui, sans-serif",
   anton: "'Anton', Impact, 'Arial Narrow Bold', sans-serif",
   'archivo-black': "'Archivo Black', Impact, sans-serif",
+  'funnel-sans': "'Funnel Sans', system-ui, sans-serif",
   oswald: "'Oswald', 'Arial Narrow', sans-serif",
   'playfair-display': "'Playfair Display', Georgia, serif",
   rye: "'Rye', Georgia, serif",
@@ -109,6 +110,7 @@ export const FONT_STACKS = Object.freeze({
 export const WEB_FONT_FAMILIES = Object.freeze({
   anton: 'Anton',
   'archivo-black': 'Archivo Black',
+  'funnel-sans': 'Funnel Sans',
   oswald: 'Oswald',
   'playfair-display': 'Playfair Display',
   rye: 'Rye',
@@ -255,6 +257,10 @@ export function resolveTheme(festival) {
     if (stage in tokens || '--block-ink' in tokens) reset(`${stage}-ink`, 'var(--block-ink)');
   }
   if ('--btn-secondary' in tokens) reset('--on-btn-secondary', 'var(--on-color)');
+  // The base template sets day names and dialog titles in a separate poster
+  // face (--font-poster). A festival with its own display face wants that
+  // there too, so the poster face follows it rather than staying generic.
+  if (out['--font-display']) out['--font-poster'] = out['--font-display'];
   return out;
 }
 

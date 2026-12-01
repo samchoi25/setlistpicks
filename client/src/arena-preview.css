@@ -1,31 +1,37 @@
 /*
- * PREVIEW ONLY — "Desert Print & Vinyl" restyle ported from the Design Arena
- * mockup (agon-agent_1-40ca531e.zip). Loaded after styles.css from main.jsx;
- * delete this file and its import line to go back.
+ * The base template: the "Desert Print & Vinyl" restyle ported from a Design
+ * Arena mockup (agon-agent_1-40ca531e.zip). Loaded after styles.css from
+ * main.jsx.
  *
- * Shortcuts taken for the preview that would not survive a real merge:
- *  - Tokens are set on :root:root:root so they outrank each festival's
- *    :root:root theme block: every festival renders in the mockup palette.
- *  - Colour literals live here, which test/styles.test.js forbids in
- *    styles.css.
- *  - !important is used to beat the inline stage background on show blocks.
+ * Its tokens sit on a single :root (0,1,0). That outranks styles.css's :root
+ * only by coming later, and loses to each festival's own :root:root theme
+ * block (see themeCss in shared/theme.js). So the landing page and any
+ * festival without a theme wear this template; a festival with one keeps its
+ * official colours and fonts over the template's layout and tile styling.
+ * Everything below reads colours through tokens, derived from --ink/--bg
+ * where it can be, so a theme carries through instead of fighting literals.
+ *
+ * Still to settle before folding into styles.css: colour literals live here,
+ * which test/styles.test.js forbids there, and !important is used to beat the
+ * inline stage background on show blocks.
  */
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap');
 
-:root:root:root {
+:root {
   --bg: #f6f1e7;
-  --bg-deep: #ede5d6;
   --paper: #fffdf8;
-  --paper-hover: #fffbf2;
   --ink: #171412;
-  --ink-soft: #5c5349;
-  --ink-muted: #8a7f73;
-  --rule: rgba(23, 20, 18, 0.11);
-  --line: rgba(23, 20, 18, 0.13);
-  --line-strong: rgba(23, 20, 18, 0.3);
   --btn-primary: #171412;
   --btn-secondary: #f6c945;
   --on-btn-secondary: #2a1e00;
+  /* Everything else follows the three above, so a festival's theme does too. */
+  --bg-deep: color-mix(in srgb, var(--ink) 6%, var(--bg));
+  --paper-hover: color-mix(in srgb, var(--ink) 2%, var(--paper));
+  --ink-soft: color-mix(in srgb, var(--ink) 72%, var(--bg));
+  --ink-muted: color-mix(in srgb, var(--ink) 52%, var(--bg));
+  --rule: color-mix(in srgb, var(--ink) 11%, transparent);
+  --line: color-mix(in srgb, var(--ink) 13%, transparent);
+  --line-strong: color-mix(in srgb, var(--ink) 30%, transparent);
 
   --want-bg: #f6c945;
   --want-bg-hover: #f2be29;
@@ -44,9 +50,9 @@
 
   --radius-xs: 6px;
   --radius-sm: 8px;
-  --shadow-md: 0 16px 40px rgba(23, 20, 18, 0.14);
-  --shadow-lg: 0 16px 40px rgba(23, 20, 18, 0.18);
-  --scrim: rgba(23, 20, 18, 0.28);
+  --shadow-md: 0 16px 40px color-mix(in srgb, var(--ink) 14%, transparent);
+  --shadow-lg: 0 16px 40px color-mix(in srgb, var(--ink) 18%, transparent);
+  --scrim: color-mix(in srgb, var(--ink) 28%, transparent);
 }
 
 /* ─── Page ground: warm paper with a sun-glow and fine grain ─────────── */
@@ -101,7 +107,7 @@ div.brand-logo:not(:has(img)) {
   padding: 0;
 }
 .brand-logo-btn:hover {
-  background: #2c2622;
+  background: color-mix(in srgb, var(--ink) 85%, var(--paper));
 }
 .brand-logo-btn:has(img):hover {
   background: transparent;
@@ -144,7 +150,7 @@ div.brand-title {
   background: var(--paper);
   border-radius: 999px;
   padding: 7px 12px;
-  box-shadow: 0 1px 0 rgba(23, 20, 18, 0.05);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 5%, transparent);
   transition: border-color 0.15s ease;
 }
 .brand-title-btn:hover {
@@ -177,7 +183,7 @@ div.brand-title {
 a.brand-logo-option:hover,
 a.brand-title-option:hover,
 button.brand-title-option:hover {
-  background: rgba(246, 241, 231, 0.8);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
 }
 .brand-logo-option.current,
 .brand-title-option.current {
@@ -194,12 +200,12 @@ button.brand-title-option:hover {
   height: 36px;
   background: var(--paper);
   border: 1px solid var(--line);
-  box-shadow: 0 1px 0 rgba(23, 20, 18, 0.05);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 5%, transparent);
   transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
 }
 .share-icon-btn:hover,
 .profile-badge:hover {
-  background: #fff8eb;
+  background: var(--paper-hover);
   border-color: var(--ink);
 }
 .share-icon-btn:active,
@@ -249,9 +255,9 @@ button.brand-title-option:hover {
   padding: 4px 10px;
   font-size: 12px;
   font-weight: 700;
-  border: 1px solid rgba(23, 20, 18, 0.16);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   background: var(--paper);
-  box-shadow: 0 1px 0 rgba(23, 20, 18, 0.05);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 5%, transparent);
 }
 .legend .pill-highlighted .wash {
   display: none;
@@ -279,7 +285,7 @@ button.brand-title-option:hover {
 
 /* ─── Day heading: Syne poster type + editorial italic date ──────────── */
 .day-heading {
-  background: rgba(246, 241, 231, 0.95);
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   padding: 8px 2px 10px;
@@ -333,7 +339,7 @@ button.brand-title-option:hover {
   border-radius: 7px;
   overflow: hidden;
   padding: 6px 8px 6px 10px;
-  box-shadow: 0 1px 0 rgba(23, 20, 18, 0.06);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
   transition:
     transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 150ms ease,
@@ -452,7 +458,7 @@ button.brand-title-option:hover {
   transition: background 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
 }
 .btn:not(.secondary):not(.ghost):not(.danger):not(.leave):hover {
-  background: #2f2925;
+  background: color-mix(in srgb, var(--ink) 85%, var(--paper));
 }
 .btn.ghost,
 .btn.leave {
@@ -476,7 +482,7 @@ button.brand-title-option:hover {
 }
 .share-url {
   border-radius: 999px;
-  border: 1px solid rgba(23, 20, 18, 0.18);
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
   padding: 0 16px;
   font-family: var(--font-mono);
   font-size: 12px;
@@ -488,7 +494,7 @@ button.brand-title-option:hover {
 }
 input[type='text'] {
   border-radius: 10px;
-  border: 1px solid rgba(23, 20, 18, 0.18);
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
 }
 .toast {
   border-radius: 999px;
@@ -500,39 +506,6 @@ input[type='text'] {
   border-top: 1px solid var(--rule);
   padding-top: 32px;
   font-size: 12.5px;
-}
-
-/* Landing page */
-/* The mockup's brand mark: Instrument Serif italic. Syne has no italic, so
-   the base rule's font-style would make the browser fake a slant on it. */
-.landing-title {
-  font-family: var(--font-display);
-  font-style: italic;
-  text-transform: none;
-  font-size: clamp(3rem, 12vw, 4.4rem);
-  letter-spacing: -0.01em;
-}
-.landing-heading {
-  font-family: var(--font-poster);
-  font-size: 22px;
-  letter-spacing: 0.02em;
-}
-.landing-subheading {
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.13em;
-  color: var(--ink-muted);
-}
-.landing-festival {
-  border-radius: 12px;
-}
-.landing-festival-tag {
-  border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  background: var(--ink);
-  color: var(--want-bg);
 }
 
 @media (max-width: 640px) {

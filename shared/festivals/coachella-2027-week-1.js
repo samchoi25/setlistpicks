@@ -30,6 +30,11 @@ const theme = {
     '--btn-secondary': '#859A2E',
     '--on-btn-secondary': '#121515',
     '--block-ink': '#FFFFFF',
+    // Coachella's site sets headings in Perfectly Nineties (commercial) and
+    // body text in Funnel Sans. Playfair Display, which the site also loads,
+    // stands in for the headings.
+    '--font-display': 'playfair-display',
+    '--font-body': 'funnel-sans',
   },
 };
 
