@@ -430,19 +430,20 @@ button.brand-title-option:hover {
 .lineup-flow,
 .lineup-grid {
   --lineup-votes-gap: 6px;
+  --lineup-name-size: 13.5px;
 }
 .lineup-block .group-votes {
   margin-top: var(--lineup-votes-gap);
 }
 .lineup-flow .show-block,
 .lineup-grid .show-block {
-  min-height: calc(2 * 6px + 2 * 1.2 * 11.5px + var(--lineup-votes-gap) + 15px);
+  min-height: calc(2 * 6px + 2 * 1.2 * var(--lineup-name-size) + var(--lineup-votes-gap) + 15px);
   justify-content: center;
   padding: 6px 12px;
 }
 .lineup-flow .show-block .artist-name,
 .lineup-grid .show-block .artist-name {
-  font-size: 11.5px;
+  font-size: var(--lineup-name-size);
   line-height: 1.2em;
 }
 /* No stage yet, so no stripe: plain paper all the way across. */
@@ -569,11 +570,10 @@ input[type='text'] {
   }
   .lineup-flow .show-block,
   .lineup-grid .show-block {
-    min-height: calc(2 * 6px + 2 * 1.2 * 11px + var(--lineup-votes-gap) + 15px);
     padding: 6px 10px;
   }
-  .lineup-flow .show-block .artist-name,
-  .lineup-grid .show-block .artist-name {
-    font-size: 11px;
+  .lineup-flow,
+  .lineup-grid {
+    --lineup-name-size: 13px;
   }
 }
