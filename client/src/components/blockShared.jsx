@@ -200,7 +200,19 @@ export function useVoteBlock({ id, artist, artists, myVote, groupId, memberKey, 
     cancelLongPress();
   }, [cancelLongPress]);
 
-  return { washDataRef, saving, online, ended, handleClick, startLongPress, cancelLongPress, handlePointerUp, longPressFired };
+  // The click that ends a long press is swallowed here, at click time. Reading
+  // longPressFired at render time instead (onClick={fired ? undefined : …})
+  // left a memoized block with no click handler whenever it re-rendered
+  // mid-long-press, and it stayed dead until some prop change re-rendered it.
+  const handleTap = useCallback(() => {
+    if (longPressFired.current) {
+      longPressFired.current = false;
+      return;
+    }
+    handleClick();
+  }, [handleClick]);
+
+  return { washDataRef, saving, online, ended, handleTap, startLongPress, cancelLongPress, handlePointerUp };
 }
 
 // Word-by-word markup so fitWords can shrink an individual overlong word

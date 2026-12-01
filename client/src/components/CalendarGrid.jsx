@@ -63,7 +63,7 @@ const CalendarDay = React.memo(function CalendarDay({
   groupId, onVoteChange, onLongPress, onNotMember, atPickLimit,
 }) {
   const festival = useFestival();
-  const { washDataRef, online, ended, handleClick, startLongPress, cancelLongPress, handlePointerUp, longPressFired } =
+  const { washDataRef, online, ended, handleTap, startLongPress, cancelLongPress, handlePointerUp } =
     useVoteBlock({ id: s.id, artist: s.artist, artists: s.artists, myVote, groupId, memberKey, memberDisplayName, onVoteChange, onLongPress, onNotMember, atPickLimit });
   const [mon, num] = day.date.split(' ');
 
@@ -73,7 +73,7 @@ const CalendarDay = React.memo(function CalendarDay({
       className={`show-block calendar-day ${scoreClass(myVote)}${washBehindClass(festival)}${online ? '' : ' offline'}${ended ? ' ended' : ''}${highlighted ? ' is-highlighted' : ''}`}
       data-id={s.id}
       aria-label={`${day.name}, ${day.date}${day.label ? ` — ${day.label}` : ''}`}
-      onClick={(longPressFired.current || ended) ? undefined : handleClick}
+      onClick={ended ? undefined : handleTap}
       onPointerDown={startLongPress}
       onPointerMove={cancelLongPress}
       onPointerUp={handlePointerUp}

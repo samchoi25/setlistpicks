@@ -25,7 +25,7 @@ const ShowBlock = React.memo(function ShowBlock({
   const endSlot   = minToSlot(Math.min(s.endMin, GRID_END_MIN), GRID_START_MIN, SLOT_MINS);
   if (startSlot >= TOTAL_SLOTS || endSlot <= 0) return null;
 
-  const { washDataRef, online, ended, handleClick, startLongPress, cancelLongPress, handlePointerUp, longPressFired } =
+  const { washDataRef, online, ended, handleTap, startLongPress, cancelLongPress, handlePointerUp } =
     useVoteBlock({ id: s.id, artist: s.artist, artists: s.artists, myVote, groupId, memberKey, memberDisplayName, onVoteChange, onLongPress, onNotMember });
 
   return (
@@ -45,7 +45,7 @@ const ShowBlock = React.memo(function ShowBlock({
           marginLeft: `calc(100% * ${s.lane} / ${s.laneCount})`,
         }),
       }}
-      onClick={(longPressFired.current || ended) ? undefined : handleClick}
+      onClick={ended ? undefined : handleTap}
       onPointerDown={startLongPress}
       onPointerMove={cancelLongPress}
       onPointerUp={handlePointerUp}

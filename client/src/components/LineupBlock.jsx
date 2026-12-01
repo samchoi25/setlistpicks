@@ -16,7 +16,7 @@ const LineupBlock = React.memo(function LineupBlock({
   s, stage, flowColumn, flowRow, myVote, groupVotes, checkIns, memberKey, memberDisplayName,
   groupId, onVoteChange, onLongPress, onNotMember, atPickLimit,
 }) {
-  const { washDataRef, online, ended, handleClick, startLongPress, cancelLongPress, handlePointerUp, longPressFired } =
+  const { washDataRef, online, ended, handleTap, startLongPress, cancelLongPress, handlePointerUp } =
     useVoteBlock({ id: s.id, artist: s.artist, artists: s.artists, myVote, groupId, memberKey, memberDisplayName, onVoteChange, onLongPress, onNotMember, atPickLimit });
 
   const festival = useFestival();
@@ -30,7 +30,7 @@ const LineupBlock = React.memo(function LineupBlock({
       data-stage={s.stageId ?? undefined}
       data-id={s.id}
       style={style}
-      onClick={(longPressFired.current || ended) ? undefined : handleClick}
+      onClick={ended ? undefined : handleTap}
       onPointerDown={startLongPress}
       onPointerMove={cancelLongPress}
       onPointerUp={handlePointerUp}
