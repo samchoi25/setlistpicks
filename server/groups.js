@@ -2,10 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { customAlphabet } from 'nanoid';
 import { db as defaultDb, deleteGroupCascade } from './db.js';
 import { getSetById, getFestival, DEFAULT_FESTIVAL_SLUG } from '../shared/festivals/index.js';
-import {
-  hasFestivalEnded, userSetId, userSetRowId, checkInOpenFor, checkInsEnabled,
-  validateEventDates, withGroupDays,
-} from '../shared/festival.js';
+import { hasFestivalEnded, userSetId, userSetRowId, checkInOpenFor, checkInsEnabled, validateEventDates, withGroupDays, isVotingOpen, areEntriesOpen } from '../shared/festival.js';
 
 const newGroupId   = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
 const newMemberId  = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
@@ -248,13 +245,15 @@ export function createStore(db) {
     }));
   }
 
-  function setVote(groupId, memberKey, artistId, score) {
+  function setVote(groupId, memberKey, artistId, score, now = new Date()) {
     const group = stmts.getGroup.get(groupId);
     if (!group) return { error: 'group_not_found' };
     // See the same guard in joinGroup — an unresolvable festival_slug falls
     // through to the wrong_festival check below instead.
     const groupFestival = festivalForGroup(group);
     if (groupFestival && hasFestivalEnded(groupFestival)) return { error: 'festival_ended' };
+    // Lucky 13's entry phase (votingOpensOn): no votes until it opens.
+    if (groupFestival && !isVotingOpen(groupFestival, now)) return { error: 'voting_not_open' };
 
     // A guest-made event's days exist only on its group, so the registry
     // can't know its set ids — the group's own schedule is the authority.
@@ -437,12 +436,14 @@ export function createStore(db) {
     }));
   }
 
-  function addUserSet(groupId, memberKey, artist) {
+  function addUserSet(groupId, memberKey, artist, now = new Date()) {
     const group = stmts.getGroup.get(groupId);
     if (!group) return { error: 'group_not_found' };
     const festival = getFestival(group.festival_slug);
     if (!festival?.userSets) return { error: 'not_allowed' };
     if (hasFestivalEnded(festival)) return { error: 'festival_ended' };
+    // Entries close when voting opens (votingOpensOn).
+    if (!areEntriesOpen(festival, now)) return { error: 'entries_closed' };
     const mem = stmts.getMember.get(groupId, memberKey);
     if (!mem) return { error: 'not_a_member' };
 

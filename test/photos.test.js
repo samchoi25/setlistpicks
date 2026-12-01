@@ -14,6 +14,10 @@ import { userSetId, photosOpenFor, dayStartsAt, hasFestivalEnded } from '../shar
  * shared/festivals/lucky-13.js and server/photos.js).
  */
 const SLUG = 'lucky-13';
+// Lucky 13 runs in two phases (votingOpensOn: 'Dec 5'): cocktails go in
+// before, votes after. Tests pin a time in each rather than reading the clock.
+const ENTRY_TIME = new Date('2026-12-01T12:00:00-08:00');
+const VOTE_TIME = new Date('2026-12-06T20:00:00-08:00');
 const lucky = getFestival(SLUG);
 
 // Smallest buffers that pass the magic-number check.
@@ -27,7 +31,7 @@ function fresh() {
   const photos = createPhotoStore(db, dir);
   const group = store.createGroup({ festivalSlug: SLUG });
   const sam = store.joinGroup(group.id, 'Sam').member;
-  const { set } = store.addUserSet(group.id, sam.key, 'Negroni');
+  const { set } = store.addUserSet(group.id, sam.key, 'Negroni', ENTRY_TIME);
   const setId = userSetId(SLUG, lucky.days[0].id, set.id);
   return { db, dir, store, photos, group, sam, set, setId };
 }

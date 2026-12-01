@@ -15,6 +15,8 @@
 //   entryNoun    — what one set is called in copy ("Add a cocktail").
 //   maxPicks     — voting is a plain yes/no per cocktail (no Want/Must See),
 //                  and each guest can vote for at most this many.
+//   votingOpensOn — until local midnight on this date guests can only add
+//                  their cocktail; from then on they can only vote.
 //   photosAnytime — every festival lets guests photograph an act from its
 //                  long-press popup, but only on the act's day; here the
 //                  cocktails can be photographed for the whole event. Photos
@@ -54,6 +56,7 @@ export default {
   unlisted: true,
   entryNoun: 'cocktail',
   maxPicks: 3,
+  votingOpensOn: 'Dec 5',
   snow: true,
   logo: '/logos/lucky-13.png',
   photosAnytime: true,

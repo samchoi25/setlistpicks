@@ -148,6 +148,28 @@ export function checkInOpenFor(festival, set, now = new Date()) {
       && t <  midnight + (set.endMin + CHECKIN_LATE_MIN) * MIN_MS;
 }
 
+/*
+ * An event with votingOpensOn ('Dec 5' — Lucky 13) runs in two phases:
+ * until local midnight that day guests can only add their entries, and from
+ * then on they can only vote. Without it, voting is open the whole time and
+ * a userSets event takes entries until it ends.
+ */
+export function votingOpensAt(festival) {
+  if (!festival?.votingOpensOn) return null;
+  return dayStartsAt(festival, { date: festival.votingOpensOn });
+}
+
+export function isVotingOpen(festival, now = new Date()) {
+  const opens = votingOpensAt(festival);
+  return !opens || now.getTime() >= opens.getTime();
+}
+
+export function areEntriesOpen(festival, now = new Date()) {
+  if (!festival?.userSets || hasFestivalEnded(festival, now)) return false;
+  const opens = votingOpensAt(festival);
+  return !opens || now.getTime() < opens.getTime();
+}
+
 export function hasFestivalEnded(festival, now = new Date()) {
   return now.getTime() > festivalEndsAt(festival).getTime();
 }

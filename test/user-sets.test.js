@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openDb } from '../server/db.js';
 import { createStore } from '../server/groups.js';
 import { getFestival, listFestivals } from '../shared/festivals/index.js';
-import { withUserSets, userSetId, userSetRowId, hasFestivalEnded, nextScore } from '../shared/festival.js';
+import { withUserSets, userSetId, userSetRowId, hasFestivalEnded, nextScore, isVotingOpen, areEntriesOpen } from '../shared/festival.js';
 import { parsePath } from '../shared/routes.js';
 import { pageTitle, renderJsonLd } from '../scripts/seo-prerender.js';
 
@@ -14,6 +14,10 @@ import { pageTitle, renderJsonLd } from '../scripts/seo-prerender.js';
  * counts are visible to nobody but the admin tally.
  */
 const SLUG = 'lucky-13';
+// Lucky 13 runs in two phases (votingOpensOn: 'Dec 5'): cocktails go in
+// before, votes after. Tests pin a time in each rather than reading the clock.
+const ENTRY_TIME = new Date('2026-12-01T12:00:00-08:00');
+const VOTE_TIME = new Date('2026-12-06T20:00:00-08:00');
 const lucky = getFestival(SLUG);
 
 function fresh() {
@@ -96,7 +100,7 @@ test('a whole party on one network is not capped per IP', () => {
 test('a guest can enter a cocktail, and it is listed for everyone', () => {
   const { store } = fresh();
   const { group, members: [sam] } = party(store, 'Sam');
-  const { set } = store.addUserSet(group.id, sam.key, '  Lucky   Negroni ');
+  const { set } = store.addUserSet(group.id, sam.key, '  Lucky   Negroni ', ENTRY_TIME);
   assert.equal(set.artist, 'Lucky Negroni');
   assert.deepEqual(store.listUserSets(SLUG), [{ id: set.id, artist: 'Lucky Negroni', submittedBy: 'Sam' }]);
 });
@@ -104,49 +108,49 @@ test('a guest can enter a cocktail, and it is listed for everyone', () => {
 test('entering is refused for duplicates, blanks, non-members and past the cap', () => {
   const { store } = fresh();
   const { group, members: [sam, sara] } = party(store, 'Sam', 'Sara');
-  store.addUserSet(group.id, sam.key, 'Negroni');
-  assert.deepEqual(store.addUserSet(group.id, sara.key, 'negroni'), { error: 'duplicate' });
-  assert.deepEqual(store.addUserSet(group.id, sara.key, '   '), { error: 'invalid_name' });
-  assert.deepEqual(store.addUserSet(group.id, 'nobody', 'Mojito'), { error: 'not_a_member' });
+  store.addUserSet(group.id, sam.key, 'Negroni', ENTRY_TIME);
+  assert.deepEqual(store.addUserSet(group.id, sara.key, 'negroni', ENTRY_TIME), { error: 'duplicate' });
+  assert.deepEqual(store.addUserSet(group.id, sara.key, '   ', ENTRY_TIME), { error: 'invalid_name' });
+  assert.deepEqual(store.addUserSet(group.id, 'nobody', 'Mojito', ENTRY_TIME), { error: 'not_a_member' });
   // One cocktail each.
-  assert.deepEqual(store.addUserSet(group.id, sam.key, 'Mojito'), { error: 'too_many' });
+  assert.deepEqual(store.addUserSet(group.id, sam.key, 'Mojito', ENTRY_TIME), { error: 'too_many' });
 });
 
 test('removing your cocktail frees your one slot', () => {
   const { store } = fresh();
   const { group, members: [sam] } = party(store, 'Sam');
-  const { set } = store.addUserSet(group.id, sam.key, 'Negroni');
+  const { set } = store.addUserSet(group.id, sam.key, 'Negroni', ENTRY_TIME);
   store.removeUserSet(SLUG, set.id, { groupId: group.id, memberKey: sam.key });
-  assert.ok(store.addUserSet(group.id, sam.key, 'Mojito').set);
+  assert.ok(store.addUserSet(group.id, sam.key, 'Mojito', ENTRY_TIME).set);
 });
 
 test('voting on a cocktail is yes/no: 1 votes, 0 clears, Must See is refused', () => {
   const { store } = fresh();
   const { group, members: [sam, sara] } = party(store, 'Sam', 'Sara');
-  const { set } = store.addUserSet(group.id, sam.key, 'Negroni');
+  const { set } = store.addUserSet(group.id, sam.key, 'Negroni', ENTRY_TIME);
   const id = setIdFor(set);
-  assert.deepEqual(store.setVote(group.id, sara.key, id, 3), { error: 'invalid_score' });
-  assert.deepEqual(store.setVote(group.id, sara.key, id, 1), { ok: true });
+  assert.deepEqual(store.setVote(group.id, sara.key, id, 3, VOTE_TIME), { error: 'invalid_score' });
+  assert.deepEqual(store.setVote(group.id, sara.key, id, 1, VOTE_TIME), { ok: true });
   assert.deepEqual(store.getMyVotes(group.id, sara.key), { [id]: 1 });
-  assert.deepEqual(store.setVote(group.id, sara.key, id, 0), { ok: true });
+  assert.deepEqual(store.setVote(group.id, sara.key, id, 0, VOTE_TIME), { ok: true });
   assert.deepEqual(store.getMyVotes(group.id, sara.key), {});
   // A user-set id for a row that doesn't exist is still refused.
-  assert.deepEqual(store.setVote(group.id, sara.key, `${SLUG}:party-user-999`, 1), { error: 'invalid_artist' });
+  assert.deepEqual(store.setVote(group.id, sara.key, `${SLUG}:party-user-999`, 1, VOTE_TIME), { error: 'invalid_artist' });
 });
 
 test('a guest can vote for at most three cocktails', () => {
   const { store } = fresh();
   const names = ['Sam', 'Sara', 'Alex', 'Jo', 'Max'];
   const { group, members } = party(store, ...names);
-  const ids = members.slice(0, 4).map((m, i) => setIdFor(store.addUserSet(group.id, m.key, `Drink ${i}`).set));
+  const ids = members.slice(0, 4).map((m, i) => setIdFor(store.addUserSet(group.id, m.key, `Drink ${i}`, ENTRY_TIME).set));
   const voter = members[4];
-  for (const id of ids.slice(0, 3)) assert.deepEqual(store.setVote(group.id, voter.key, id, 1), { ok: true });
-  assert.deepEqual(store.setVote(group.id, voter.key, ids[3], 1), { error: 'too_many_picks' });
+  for (const id of ids.slice(0, 3)) assert.deepEqual(store.setVote(group.id, voter.key, id, 1, VOTE_TIME), { ok: true });
+  assert.deepEqual(store.setVote(group.id, voter.key, ids[3], 1, VOTE_TIME), { error: 'too_many_picks' });
   // Re-voting one you already have isn't a fourth vote.
-  assert.deepEqual(store.setVote(group.id, voter.key, ids[0], 1), { ok: true });
+  assert.deepEqual(store.setVote(group.id, voter.key, ids[0], 1, VOTE_TIME), { ok: true });
   // Clearing one frees a vote.
-  store.setVote(group.id, voter.key, ids[0], 0);
-  assert.deepEqual(store.setVote(group.id, voter.key, ids[3], 1), { ok: true });
+  store.setVote(group.id, voter.key, ids[0], 0, VOTE_TIME);
+  assert.deepEqual(store.setVote(group.id, voter.key, ids[3], 1, VOTE_TIME), { ok: true });
 });
 
 test('the yes/no toggle applies only to a maxPicks event', () => {
@@ -160,8 +164,8 @@ test('the yes/no toggle applies only to a maxPicks event', () => {
 test('guests never see anyone else’s picks', () => {
   const { store } = fresh();
   const { group, members: [sam, sara] } = party(store, 'Sam', 'Sara');
-  const { set } = store.addUserSet(group.id, sam.key, 'Negroni');
-  store.setVote(group.id, sara.key, setIdFor(set), 1);
+  const { set } = store.addUserSet(group.id, sam.key, 'Negroni', ENTRY_TIME);
+  store.setVote(group.id, sara.key, setIdFor(set), 1, VOTE_TIME);
   const visible = store.getVisibleVotes(group.id);
   assert.deepEqual(visible.perArtist, {});
   assert.equal(visible.members.length, 2);
@@ -172,11 +176,11 @@ test('guests never see anyone else’s picks', () => {
 test('the admin tally counts votes per cocktail and distinct voters', () => {
   const { store } = fresh();
   const { group, members: [sam, sara, alex] } = party(store, 'Sam', 'Sara', 'Alex');
-  const negroni = setIdFor(store.addUserSet(group.id, sam.key, 'Negroni').set);
-  const mojito = setIdFor(store.addUserSet(group.id, sara.key, 'Mojito').set);
-  store.setVote(group.id, sara.key, negroni, 1);
-  store.setVote(group.id, alex.key, negroni, 1);
-  store.setVote(group.id, alex.key, mojito, 1);
+  const negroni = setIdFor(store.addUserSet(group.id, sam.key, 'Negroni', ENTRY_TIME).set);
+  const mojito = setIdFor(store.addUserSet(group.id, sara.key, 'Mojito', ENTRY_TIME).set);
+  store.setVote(group.id, sara.key, negroni, 1, VOTE_TIME);
+  store.setVote(group.id, alex.key, negroni, 1, VOTE_TIME);
+  store.setVote(group.id, alex.key, mojito, 1, VOTE_TIME);
   const { counts, voters } = store.festivalTally(SLUG);
   assert.deepEqual(counts[negroni], { must: 0, want: 2 });
   assert.deepEqual(counts[mojito], { must: 0, want: 1 });
@@ -186,8 +190,8 @@ test('the admin tally counts votes per cocktail and distinct voters', () => {
 test('only the guest who entered a cocktail (or an admin) can remove it, and its votes go too', () => {
   const { store } = fresh();
   const { group, members: [sam, sara] } = party(store, 'Sam', 'Sara');
-  const { set } = store.addUserSet(group.id, sam.key, 'Negroni');
-  store.setVote(group.id, sara.key, setIdFor(set), 1);
+  const { set } = store.addUserSet(group.id, sam.key, 'Negroni', ENTRY_TIME);
+  store.setVote(group.id, sara.key, setIdFor(set), 1, VOTE_TIME);
 
   assert.deepEqual(
     store.removeUserSet(SLUG, set.id, { groupId: group.id, memberKey: sara.key }),
@@ -197,7 +201,7 @@ test('only the guest who entered a cocktail (or an admin) can remove it, and its
   assert.deepEqual(store.listUserSets(SLUG), []);
   assert.deepEqual(store.getMyVotes(group.id, sara.key), {});
 
-  const { set: again } = store.addUserSet(group.id, sam.key, 'Mojito');
+  const { set: again } = store.addUserSet(group.id, sam.key, 'Mojito', ENTRY_TIME);
   assert.deepEqual(store.removeUserSet(SLUG, again.id, { asAdmin: true }), { ok: true });
 });
 
@@ -221,4 +225,23 @@ test('the Lucky 13 group lives at /lucky-13, with no group code in the URL', asy
   const other = listFestivals().find((f) => !f.userSets);
   assert.equal(groupUrlPath(other.slug, 'abcdefghjk'), groupPath(other.slug, 'abcdefghjk'));
   assert.equal(canonicalRedirect(parsePath(`/${other.slug}/abcdefghjk`)), null);
+});
+
+test('Lucky 13 takes cocktails until Dec 5, and votes only from Dec 5', () => {
+  const { store } = fresh();
+  const { group, members: [sam, sara, alex] } = party(store, 'Sam', 'Sara', 'Alex');
+  const lastMinute = new Date('2026-12-04T23:59:00-08:00');
+  const opening = new Date('2026-12-05T00:00:00-08:00');
+  const { set } = store.addUserSet(group.id, sam.key, 'Negroni', lastMinute);
+  assert.ok(set, 'entries are open until midnight Dec 5 Pacific');
+  assert.deepEqual(store.addUserSet(group.id, sara.key, 'Mojito', opening), { error: 'entries_closed' });
+  assert.deepEqual(store.setVote(group.id, alex.key, setIdFor(set), 1, lastMinute), { error: 'voting_not_open' });
+  assert.deepEqual(store.setVote(group.id, alex.key, setIdFor(set), 1, opening), { ok: true });
+  assert.equal(isVotingOpen(lucky, lastMinute), false);
+  assert.equal(areEntriesOpen(lucky, lastMinute), true);
+  assert.equal(isVotingOpen(lucky, opening), true);
+  assert.equal(areEntriesOpen(lucky, opening), false);
+  // Festivals have no entry phase: voting is simply open.
+  const other = listFestivals().find((f) => !f.votingOpensOn);
+  assert.equal(isVotingOpen(other, lastMinute), true);
 });

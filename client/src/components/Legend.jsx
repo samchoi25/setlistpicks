@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { computeWashData } from '../svgDefs.js';
 import { useFestival } from '../festival-context.jsx';
+import { isVotingOpen } from '../../../shared/festival.js';
 
 function WashSvg({ setId, rotation, filterRef, p1, p2, returnOpacity }) {
   return (
@@ -50,7 +51,8 @@ function MarkCheck({ symbol = 'mark-check' }) {
 
 export default function Legend() {
   // A secret vote shows nobody who's in, so there's nothing to long-press for.
-  const { secretVotes, maxPicks, entryNounPlural, entryNoun } = useFestival();
+  const festival = useFestival();
+  const { secretVotes, maxPicks, entryNounPlural, entryNoun } = festival;
 
   // A maxPicks event (see shared/festivals/lucky-13.js) votes yes/no, so the
   // three-way Skip / Want / Must See key would describe states it doesn't have.
@@ -59,7 +61,10 @@ export default function Legend() {
     return (
       <div className="legend-wrap">
         <div className="legend">
-          <span style={{ marginRight: 4 }}>Tap to vote:</span>
+          {/* Before votingOpensOn (Lucky 13's entry phase), say when. */}
+          <span style={{ marginRight: 4 }}>
+            {isVotingOpen(festival) ? 'Tap to vote:' : `Voting opens ${festival.votingOpensOn}:`}
+          </span>
           <LegendPill variant="want" washId="legend-want">
             <MarkCheck symbol="mark-heart" />
             {/* In an element so .pill-highlighted lifts it above the wash. */}

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { toast } from '../toast.js';
 import { useOnline } from '../net-status.js';
 import { useFestival } from '../festival-context.jsx';
-import { hasFestivalEnded, nextScore } from '../../../shared/festival.js';
+import { hasFestivalEnded, nextScore, isVotingOpen } from '../../../shared/festival.js';
 import { getCachedJson, putJson, applyVotePatch, applyPerArtistPatch } from '../offline-cache.js';
 
 /*
@@ -144,6 +144,11 @@ export function useVoteBlock({ id, artist, artists, myVote, groupId, memberKey, 
     // Clearing the ref here causes it to be recomputed on the very next render
     // (which is triggered by myVote changing). WS-only re-renders never clear
     // it, so peers' votes never disturb your brushstroke.
+    // Lucky 13's entry phase: no votes until votingOpensOn.
+    if (!isVotingOpen(festival)) {
+      toast(`Voting opens ${festival.votingOpensOn} — add your ${festival.entryNoun ?? 'pick'} until then.`);
+      return;
+    }
     const next = nextScore(myVote, festival);
     if (next > 0 && atPickLimit) {
       toast(`You can vote for up to ${festival.maxPicks} — tap one of yours to free a vote.`);
@@ -162,6 +167,8 @@ export function useVoteBlock({ id, artist, artists, myVote, groupId, memberKey, 
         onNotMember?.();
       } else if (e.data?.error === 'festival_ended') {
         toast('Voting is closed — this festival has ended.');
+      } else if (e.data?.error === 'voting_not_open') {
+        toast(`Voting opens ${festival.votingOpensOn}.`);
       } else if (e.data?.error === 'too_many_picks') {
         toast(`You can vote for up to ${festival.maxPicks} — tap one of yours to free a vote.`);
       } else {

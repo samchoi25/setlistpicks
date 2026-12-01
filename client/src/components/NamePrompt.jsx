@@ -63,10 +63,20 @@ export default function NamePrompt({ groupId, member, memberDisplayName, groupNa
         // A secret party vote (see shared/festivals/lucky-13.js): nobody sees
         // the group's picks, so don't promise that.
         <ul className="modal-list">
-          {festival.maxPicks
-            ? <li>Vote for up to {festival.maxPicks} {festival.entryNoun ?? 'entrie'}s</li>
-            : <li>Rate every {festival.entryNoun ?? 'entry'} 👍 or 🔥</li>}
-          <li>Bringing one? Add it to the list</li>
+          {festival.votingOpensOn ? (
+            // Two phases (votingOpensOn): entries first, then voting.
+            <>
+              <li>Bringing one? Add it before {festival.votingOpensOn}</li>
+              <li>From {festival.votingOpensOn}, vote for up to {festival.maxPicks ?? 3} {festival.entryNoun ?? 'entrie'}s</li>
+            </>
+          ) : (
+            <>
+              {festival.maxPicks
+                ? <li>Vote for up to {festival.maxPicks} {festival.entryNoun ?? 'entrie'}s</li>
+                : <li>Rate every {festival.entryNoun ?? 'entry'} 👍 or 🔥</li>}
+              <li>Bringing one? Add it to the list</li>
+            </>
+          )}
           <li>Votes are secret — only the hosts see the count</li>
         </ul>
       ) : (

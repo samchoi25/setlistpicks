@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useFestival } from '../festival-context.jsx';
 import { api } from '../api.js';
 import { notifyUserSetsChanged } from '../user-sets.js';
+import { areEntriesOpen } from '../../../shared/festival.js';
 import Button from './Button.jsx';
 
 /*
@@ -14,6 +15,7 @@ const ERRORS = {
   duplicate: 'Someone already entered one by that name.',
   too_many: 'You’ve already added one.',
   invalid_name: 'Give it a name first.',
+  entries_closed: 'Sign-ups are closed — voting has started.',
   festival_ended: 'Voting has closed.',
 };
 
@@ -69,6 +71,10 @@ export default function UserSetSignup({ groupId, memberKey, memberDisplayName })
     }
   }
 
+  // Entries closed (voting has opened — votingOpensOn) and this guest didn't
+  // add one: nothing left to offer here.
+  if (!areEntriesOpen(festival) && mine.length === 0) return null;
+
   // Folded: one line, with a way back.
   if (notBringing && mine.length === 0) {
     return (
@@ -89,6 +95,7 @@ export default function UserSetSignup({ groupId, memberKey, memberDisplayName })
         <>
           <p className="user-set-hint">
             Add yours and everyone can vote on it — one each.{' '}
+            {festival.votingOpensOn && `Add it before ${festival.votingOpensOn}, when voting opens. `}
             Votes are secret — only the hosts see the count.
             {total === 0 && ` No ${noun}s yet — be the first.`}
           </p>
