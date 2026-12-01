@@ -497,6 +497,11 @@ button.brand-title-option:hover {
   align-items: baseline;
   gap: var(--space-2-5);
   padding: 6px 2px 14px;
+  /* The stage-header bar sticks at exactly this offset, so the heading must
+     be at least that tall or the grid shows through between the two — and
+     its natural height varies with each browser's font metrics (Safari
+     rendered it a few px short). */
+  min-height: var(--day-heading-h);
   /* Pinned so you always know which day you're looking at once you've
      scrolled into its grid. Opaque background: blocks scroll up behind it. */
   position: sticky;
