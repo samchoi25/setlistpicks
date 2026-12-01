@@ -424,14 +424,21 @@ button.brand-title-option:hover {
   max-width: none;
 }
 /* Every tile is as tall as a picked act with a two-line name: padding, two
-   name lines, the voter tag and its margin (.lineup-block .group-votes in
-   styles.css), and the border. Picking an act then never makes its row jump
-   taller than its neighbours. */
+   name lines, the voter tag and its margin (--lineup-votes-gap), and the
+   border. Picking an act then never makes its row jump taller than its
+   neighbours. */
+.lineup-flow,
+.lineup-grid {
+  --lineup-votes-gap: 6px;
+}
+.lineup-block .group-votes {
+  margin-top: var(--lineup-votes-gap);
+}
 .lineup-flow .show-block,
 .lineup-grid .show-block {
-  min-height: calc(2 * 8px + 2 * 1.2 * 11.5px + var(--space-4) + 15px);
+  min-height: calc(2 * 6px + 2 * 1.2 * 11.5px + var(--lineup-votes-gap) + 15px);
   justify-content: center;
-  padding: 8px 12px;
+  padding: 6px 12px;
 }
 .lineup-flow .show-block .artist-name,
 .lineup-grid .show-block .artist-name {
@@ -562,8 +569,8 @@ input[type='text'] {
   }
   .lineup-flow .show-block,
   .lineup-grid .show-block {
-    min-height: calc(2 * 8px + 2 * 1.2 * 11px + var(--space-4) + 15px);
-    padding: 8px 10px;
+    min-height: calc(2 * 6px + 2 * 1.2 * 11px + var(--lineup-votes-gap) + 15px);
+    padding: 6px 10px;
   }
   .lineup-flow .show-block .artist-name,
   .lineup-grid .show-block .artist-name {
