@@ -430,7 +430,9 @@ button.brand-title-option:hover {
 .lineup-flow,
 .lineup-grid {
   --lineup-votes-gap: 6px;
-  --lineup-name-size: 13.5px;
+  /* Unselected tiles' name size; a picked tile's name is 1px smaller. The
+     min-height below uses the larger size so both kinds still match. */
+  --lineup-name-size: 12.5px;
 }
 .lineup-block .group-votes {
   margin-top: var(--lineup-votes-gap);
@@ -443,8 +445,12 @@ button.brand-title-option:hover {
 }
 .lineup-flow .show-block .artist-name,
 .lineup-grid .show-block .artist-name {
-  font-size: var(--lineup-name-size);
+  font-size: calc(var(--lineup-name-size) - 1px);
   line-height: 1.2em;
+}
+.lineup-flow .show-block.vote-0 .artist-name,
+.lineup-grid .show-block.vote-0 .artist-name {
+  font-size: var(--lineup-name-size);
 }
 /* No stage yet, so no stripe: plain paper all the way across. */
 .lineup-flow .show-block,
@@ -574,6 +580,6 @@ input[type='text'] {
   }
   .lineup-flow,
   .lineup-grid {
-    --lineup-name-size: 13px;
+    --lineup-name-size: 12px;
   }
 }
