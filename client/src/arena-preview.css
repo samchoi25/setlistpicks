@@ -1,0 +1,595 @@
+/*
+ * PREVIEW ONLY — "Desert Print & Vinyl" restyle ported from the Design Arena
+ * mockup (agon-agent_1-40ca531e.zip). Loaded after styles.css from main.jsx;
+ * delete this file and its import line to go back.
+ *
+ * Shortcuts taken for the preview that would not survive a real merge:
+ *  - Tokens are set on :root:root:root so they outrank each festival's
+ *    :root:root theme block: every festival renders in the mockup palette.
+ *  - Colour literals live here, which test/styles.test.js forbids in
+ *    styles.css.
+ *  - !important is used to beat the inline stage background on show blocks.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap');
+
+:root:root:root {
+  --bg: #f6f1e7;
+  --bg-deep: #ede5d6;
+  --paper: #fffdf8;
+  --paper-hover: #fffbf2;
+  --ink: #171412;
+  --ink-soft: #5c5349;
+  --ink-muted: #8a7f73;
+  --rule: rgba(23, 20, 18, 0.11);
+  --line: rgba(23, 20, 18, 0.13);
+  --line-strong: rgba(23, 20, 18, 0.3);
+  --btn-primary: #171412;
+  --btn-secondary: #f6c945;
+  --on-btn-secondary: #2a1e00;
+
+  --want-bg: #f6c945;
+  --want-bg-hover: #f2be29;
+  --want-border: #d59e12;
+  --want-ink: #2a1e00;
+  --must-bg: #e8452e;
+  --must-bg-hover: #da3821;
+  --must-border: #b82c19;
+  --must-ink: #fffdf8;
+  --crew-accent: #2b5b84;
+
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-poster: 'Syne', 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --shadow-md: 0 16px 40px rgba(23, 20, 18, 0.14);
+  --shadow-lg: 0 16px 40px rgba(23, 20, 18, 0.18);
+  --scrim: rgba(23, 20, 18, 0.28);
+}
+
+/* ─── Page ground: warm paper with a sun-glow and fine grain ─────────── */
+html,
+body {
+  background-color: var(--bg);
+}
+body {
+  background-image:
+    radial-gradient(ellipse 85% 420px at 50% -110px, rgba(246, 201, 69, 0.18), transparent 65%),
+    radial-gradient(ellipse 65% 320px at 82% -60px, rgba(232, 69, 46, 0.11), transparent 60%);
+  background-repeat: no-repeat;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.app {
+  max-width: 940px;
+}
+
+/* ─── Header: pills on paper ──────────────────────────────────────────── */
+.toolbar {
+  padding: 10px 0 8px;
+}
+.brand {
+  gap: 8px;
+}
+.brand-logo {
+  font-size: 22px;
+}
+.brand-logo-btn,
+div.brand-logo:not(:has(img)) {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 999px;
+  padding: 6px 12px 6px 8px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 16px;
+  gap: 6px;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.brand-logo-btn:has(img) {
+  background: transparent;
+  padding: 0;
+}
+.brand-logo-btn:hover {
+  background: #2c2622;
+}
+.brand-logo-btn:has(img):hover {
+  background: transparent;
+}
+.brand-logo-btn:active {
+  transform: scale(0.96);
+}
+.brand-logo-btn::before,
+div.brand-logo:not(:has(img))::before {
+  content: '♪';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--want-bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+}
+.brand-logo-btn:has(img)::before {
+  display: none;
+}
+
+.brand-title,
+.brand-title-btn {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.brand-title-btn,
+div.brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 999px;
+  padding: 7px 12px;
+  box-shadow: 0 1px 0 rgba(23, 20, 18, 0.05);
+  transition: border-color 0.15s ease;
+}
+.brand-title-btn:hover {
+  border-color: var(--line-strong);
+}
+.brand-title-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--bg-deep);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 2px 6px;
+  letter-spacing: 0;
+}
+
+.brand-logo-dropdown,
+.brand-title-dropdown {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+}
+.brand-logo-option,
+.brand-title-option {
+  border-radius: 8px;
+  font-size: 13px;
+}
+a.brand-logo-option:hover,
+a.brand-title-option:hover,
+button.brand-title-option:hover {
+  background: rgba(246, 241, 231, 0.8);
+}
+.brand-logo-option.current,
+.brand-title-option.current {
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+}
+.brand-title-option.create {
+  color: var(--must-bg);
+}
+
+.share-icon-btn,
+.profile-badge {
+  height: 36px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 0 rgba(23, 20, 18, 0.05);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+.share-icon-btn:hover,
+.profile-badge:hover {
+  background: #fff8eb;
+  border-color: var(--ink);
+}
+.share-icon-btn:active,
+.profile-badge:active {
+  transform: scale(0.95);
+}
+.profile-badge.is-static:hover {
+  background: var(--paper);
+  border-color: var(--line);
+}
+.share-icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.profile-badge {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 12px 4px 5px;
+}
+.profile-avatar {
+  width: 24px;
+  height: 24px;
+  background: var(--must-bg);
+  color: var(--paper);
+  font-size: 11px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+/* ─── Legend: risograph swatches instead of marker washes ────────────── */
+.legend {
+  padding: 12px 0 14px;
+  border-bottom: 1px solid var(--rule);
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.legend > span:first-child {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+.legend .pill {
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid rgba(23, 20, 18, 0.16);
+  background: var(--paper);
+  box-shadow: 0 1px 0 rgba(23, 20, 18, 0.05);
+}
+.legend .pill-highlighted .wash {
+  display: none;
+}
+.legend .pill.want,
+.legend .pill.must {
+  border: none;
+  font-weight: 800;
+}
+.legend .pill.want {
+  background: linear-gradient(102deg, #f9d460 0%, #f6c945 55%, #f0bc2e 100%);
+  color: var(--want-ink);
+  box-shadow: 0 1px 0 rgba(190, 134, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.legend .pill.must {
+  background: linear-gradient(102deg, #f0553e 0%, #e8452e 55%, #dc3821 100%);
+  color: var(--must-ink);
+  box-shadow: 0 1px 0 rgba(145, 29, 14, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.legend > span:last-child {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--ink-soft) !important;
+}
+
+/* ─── Day heading: Syne poster type + editorial italic date ──────────── */
+.day-heading {
+  background: rgba(246, 241, 231, 0.95);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  padding: 8px 2px 10px;
+  gap: 10px;
+}
+.day-heading .day-festival {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  color: var(--ink-muted);
+}
+.day-heading .day-name {
+  font-family: var(--font-poster);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.day-heading .day-date {
+  font-size: 28px;
+  color: var(--ink-soft);
+}
+.day-header-bar,
+.time-axis-backdrop,
+.time-label {
+  background: var(--bg);
+}
+.stage-header {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+}
+.time-label {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+/* ─── Show blocks: ticket-stub tiles ─────────────────────────────────────
+   The stage's inline background colour is kept as the base layer and a
+   paper gradient is painted over all but a 4px left edge, so the stage still
+   reads as a stripe. A vote repaints the whole tile in solid yellow or red. */
+.show-block {
+  --block-fg: var(--ink) !important;
+  background-image: linear-gradient(var(--paper), var(--paper)) !important;
+  background-repeat: no-repeat !important;
+  /* Paint under the border too, or the stage colour shows through its alpha. */
+  background-origin: border-box !important;
+  background-position: right center !important;
+  background-size: calc(100% - 4px) 100% !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 7px;
+  overflow: hidden;
+  padding: 6px 8px 6px 10px;
+  box-shadow: 0 1px 0 rgba(23, 20, 18, 0.06);
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    filter 0.1s ease;
+}
+.show-block:hover {
+  border-color: var(--line-strong) !important;
+  transform: translateY(-1px);
+}
+.show-block:active {
+  transform: scale(0.975);
+  filter: none;
+}
+.show-block.ended:hover,
+.show-block.offline:hover {
+  transform: none;
+}
+.show-block.follows-prev {
+  border-top: 1px solid var(--line) !important;
+}
+.show-block .artist-name {
+  font-weight: 800;
+  letter-spacing: 0.025em;
+}
+.show-block .show-time {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  opacity: 0.75;
+}
+.show-block .wash {
+  display: none;
+}
+
+.show-block.vote-1 {
+  --block-fg: var(--want-ink) !important;
+  background-image: linear-gradient(var(--want-bg), var(--want-bg)) !important;
+  background-size: 100% 100% !important;
+  border-color: var(--want-border) !important;
+  box-shadow: 0 2px 0 rgba(190, 134, 0, 0.28), 0 6px 16px rgba(246, 201, 69, 0.22);
+}
+.show-block.vote-1:hover {
+  background-image: linear-gradient(var(--want-bg-hover), var(--want-bg-hover)) !important;
+}
+.show-block.vote-3 {
+  --block-fg: var(--must-ink) !important;
+  background-image: linear-gradient(var(--must-bg), var(--must-bg)) !important;
+  background-size: 100% 100% !important;
+  border-color: var(--must-border) !important;
+  box-shadow: 0 2px 0 rgba(145, 29, 14, 0.34), 0 8px 18px rgba(232, 69, 46, 0.26);
+}
+.show-block.vote-3:hover {
+  background-image: linear-gradient(var(--must-bg-hover), var(--must-bg-hover)) !important;
+}
+.show-block .mark {
+  transform: none;
+  top: 5px;
+  right: 5px;
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* Crewmates' picks as small tags, like the mockup's "✓ Sam" chips. */
+.group-votes.with-names {
+  gap: 2px;
+}
+.gv-row {
+  background: rgba(43, 91, 132, 0.1);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.show-block.vote-1 .gv-row {
+  background: rgba(42, 30, 0, 0.12);
+}
+.show-block.vote-3 .gv-row {
+  background: rgba(0, 0, 0, 0.2);
+}
+.gv-name {
+  font-size: 8.5px;
+}
+
+/* Untimed lineups: the mockup's even grid of tiles. */
+.lineup-flow {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  max-width: none;
+}
+.lineup-flow .show-block,
+.lineup-grid .show-block {
+  min-height: 58px;
+  justify-content: center;
+  padding: 8px 12px;
+}
+.lineup-flow .show-block .artist-name,
+.lineup-grid .show-block .artist-name {
+  font-size: 11.5px;
+  line-height: 1.2em;
+}
+/* No stage yet, so no stripe: plain paper all the way across. */
+.lineup-flow .show-block,
+.lineup-grid .show-block:not([data-stage]) {
+  background-size: 100% 100% !important;
+}
+
+/* ─── Chips, buttons, cards, modals ───────────────────────────────────── */
+.chip-avatar.is-you {
+  background: var(--must-bg);
+}
+.btn {
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  transition: background 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+}
+.btn:not(.secondary):not(.ghost):not(.danger):not(.leave):hover {
+  background: #2f2925;
+}
+.btn.ghost,
+.btn.leave {
+  border-width: 1px;
+}
+.card {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.modal-card,
+.modal-popover {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+.modal-title {
+  font-family: var(--font-poster);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.share-url {
+  border-radius: 999px;
+  border: 1px solid rgba(23, 20, 18, 0.18);
+  padding: 0 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.picks-artist {
+  font-family: var(--font-poster);
+  font-size: 20px;
+  letter-spacing: 0.02em;
+}
+input[type='text'] {
+  border-radius: 10px;
+  border: 1px solid rgba(23, 20, 18, 0.18);
+}
+.toast {
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+.site-footer {
+  border-top: 1px solid var(--rule);
+  padding-top: 32px;
+  font-size: 12.5px;
+}
+
+/* Landing page */
+/* The mockup's brand mark: Instrument Serif italic. Syne has no italic, so
+   the base rule's font-style would make the browser fake a slant on it. */
+.landing-title {
+  font-family: var(--font-display);
+  font-style: italic;
+  text-transform: none;
+  font-size: clamp(3rem, 12vw, 4.4rem);
+  letter-spacing: -0.01em;
+}
+.landing-heading {
+  font-family: var(--font-poster);
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+.landing-subheading {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  color: var(--ink-muted);
+}
+.landing-festival {
+  border-radius: 12px;
+}
+.landing-festival-tag {
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  background: var(--ink);
+  color: var(--want-bg);
+}
+
+@media (max-width: 640px) {
+  .brand-logo-btn,
+  div.brand-logo:not(:has(img)) {
+    white-space: nowrap;
+    font-size: 14px;
+    padding: 6px 10px 6px 7px;
+    min-width: 0;
+  }
+  .brand-logo-wrap {
+    min-width: 0;
+  }
+  .share-icon-btn {
+    width: 34px;
+    height: 34px;
+    margin-right: 6px;
+  }
+  .profile-badge {
+    height: 34px;
+    font-size: 12.5px;
+    padding: 3px 10px 3px 4px;
+  }
+  .profile-name {
+    max-width: 84px;
+  }
+  .brand-info {
+    margin-top: 6px;
+  }
+  .lineup-flow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .day-heading {
+    gap: 7px;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .day-heading .day-festival {
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+  }
+  .day-heading .day-name,
+  .day-heading .day-date {
+    font-size: 20px;
+  }
+  .show-block {
+    border-radius: 5px;
+    padding: 3px 4px 3px 7px;
+  }
+  .lineup-flow .show-block,
+  .lineup-grid .show-block {
+    min-height: 54px;
+    padding: 8px 10px;
+  }
+  .lineup-flow .show-block .artist-name,
+  .lineup-grid .show-block .artist-name {
+    font-size: 11px;
+  }
+}

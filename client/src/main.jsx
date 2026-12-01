@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './styles.css';
+import './arena-preview.css'; // PREVIEW: Design Arena restyle — remove to revert
 
 createRoot(document.getElementById('app')).render(<App />);
 
