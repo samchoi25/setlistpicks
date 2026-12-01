@@ -497,7 +497,6 @@ export default function LandingView() {
           </p>
           <div className="lp-actions">
             <a className="lp-btn" href="#festivals">Browse festivals {Icon.down}</a>
-            <a className="lp-btn is-ghost" href="/all-day">Plan an all-day event {Icon.arrow}</a>
           </div>
           <div className="lp-hero-stats lp-mono">
             <span><strong>{allUpcoming.length}</strong> festivals</span>
@@ -512,11 +511,8 @@ export default function LandingView() {
       <section className="lp-wrap lp-steps" aria-label="How it works">
         {STEPS.map((s, i) => (
           <div key={s.stamp} className="lp-step">
-            <div className="lp-step-top">
-              <span className={`lp-stamp ${s.cls}`}>{s.stamp}</span>
-              <span className="lp-mono lp-dim">0{i + 1}</span>
-            </div>
-            <p>{s.copy}</p>
+            <p><span className={`lp-stamp ${s.cls}`}>{s.stamp}</span> {s.copy}</p>
+            <span className="lp-step-num lp-mono lp-dim">0{i + 1}</span>
           </div>
         ))}
       </section>
@@ -598,7 +594,6 @@ export default function LandingView() {
       <footer className="lp-wrap lp-footer">
         <span>Made with <span className="lp-heart">♥</span> in San Francisco <span className="lp-dim">·</span> <span className="lp-mono">setlistpicks.com</span></span>
         <span className="lp-footer-links">
-          <a href="#festivals">All festivals</a>
           <a href="/all-day">Plan an all-day event</a>
         </span>
       </footer>

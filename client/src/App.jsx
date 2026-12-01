@@ -68,6 +68,11 @@ function AppRoutes() {
       if (!href || href.startsWith('http') || href.startsWith('//') || href.startsWith('mailto:')) return;
       if (a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey) return;
       e.preventDefault();
+      // In-page anchors scroll; they're not a route change.
+      if (href.startsWith('#')) {
+        document.getElementById(href.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
       navigate(href);
     };
     document.addEventListener('click', handler);

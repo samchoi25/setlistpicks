@@ -721,18 +721,28 @@
   padding: 16px;
   box-shadow: 0 1px 0 rgba(23, 20, 18, 0.04);
 }
-.lp-step-top {
+/* The stamp reads as the sentence's first word: "[Pick] a festival below…". */
+.lp-step {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  font-weight: 600;
+  align-items: flex-start;
+  gap: 12px;
 }
 .lp-step p {
-  margin: 12px 0 0;
+  flex: 1;
+  margin: 0;
   font-size: 13.5px;
-  line-height: 1.45;
+  line-height: 1.9;
   color: var(--lp-soft);
+}
+.lp-step .lp-stamp {
+  display: inline-block;
+  margin-right: 2px;
+  line-height: 1.4;
+}
+.lp-step-num {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 25px;
 }
 .lp-stamp {
   border-radius: 6px;
@@ -1172,18 +1182,9 @@ a.lp-card:hover .lp-card-cta svg {
   .lp-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  /* Six tiles on a phone: three rows of two, not five. */
-  .lp-tiles.is-demo > :nth-child(n + 7) {
+  /* The demo board is a desktop flourish; on a phone the hero is just copy. */
+  .lp-hero-board {
     display: none;
-  }
-  .lp-tiles.is-demo {
-    padding: 0 12px 12px;
-  }
-  .lp-board-top,
-  .lp-board-legend,
-  .lp-board-foot {
-    padding-left: 12px;
-    padding-right: 12px;
   }
   .lp-steps {
     grid-template-columns: minmax(0, 1fr);
