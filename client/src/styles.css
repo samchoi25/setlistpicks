@@ -540,28 +540,32 @@ button.brand-title-option:hover {
   top: var(--day-heading-h);
   z-index: var(--z-sticky);
   overflow: hidden;
-  background: var(--bg);
+  /* Solid down to the border under the names, then a short fade, so sets
+     scrolling up underneath dissolve into the bar instead of meeting a hard
+     edge. The fade is the 14px bottom padding. */
+  background: linear-gradient(var(--bg) calc(100% - 14px), transparent);
   /* Matches .schedule-wrap's horizontal padding exactly, so column 1 starts
      at the same x position in both — anything else and the mirrored
      transform below would be offset from the columns it's meant to label. */
-  padding: var(--space-1) var(--space-2-5) var(--space-1) 0;
+  padding: var(--space-1) var(--space-2-5) 14px 0;
 }
 .day-header-bar-row {
   display: grid;
   column-gap: var(--col-gap, 20px);
+  border-bottom: 1px solid var(--rule);
 }
 /* Column template duplicated from .schedule-grid / .lineup-grid below — kept
    in sync manually since the two live in different elements now. */
 .day-header-bar-row--timed {
   grid-template-columns: 48px repeat(var(--stage-count, 5), minmax(0, 1fr));
-  min-width: calc(48px + var(--stage-count, 5) * (var(--stage-col-min, 76px) + var(--col-gap, 20px)));
+  min-width: calc(48px + var(--stage-count, 5) * (var(--stage-col-min, 84px) + var(--col-gap, 20px)));
 }
 .day-header-bar-row--lineup {
   grid-template-columns:
     12px
     repeat(var(--stage-count, 5), minmax(0, 1fr))
     repeat(var(--flow-count, 0), minmax(0, 1fr));
-  min-width: calc(12px + (var(--stage-count, 5) + var(--flow-count, 0)) * (var(--stage-col-min, 76px) + var(--col-gap, 20px)));
+  min-width: calc(12px + (var(--stage-count, 5) + var(--flow-count, 0)) * (var(--stage-col-min, 84px) + var(--col-gap, 20px)));
 }
 
 /* ─── Schedule grid ─────────────────────────────────────────────────── */
@@ -584,7 +588,7 @@ button.brand-title-option:hover {
   grid-template-columns: 48px repeat(var(--stage-count, 5), minmax(0, 1fr));
   /* Gaps count toward the width the columns need, so fold them into the floor
      that decides when this grid starts scrolling. */
-  min-width: calc(48px + var(--stage-count, 5) * (var(--stage-col-min, 76px) + var(--col-gap, 20px)));
+  min-width: calc(48px + var(--stage-count, 5) * (var(--stage-col-min, 84px) + var(--col-gap, 20px)));
   column-gap: var(--col-gap, 20px);
   /* Row 1 is unused — the header row that used to live here now renders in
      the frozen .day-header-bar above instead — one row per 15-min slot from
@@ -629,7 +633,7 @@ button.brand-title-option:hover {
     repeat(var(--flow-count, 0), minmax(0, 1fr));
   /* Same horizontal-scroll floor as .schedule-grid, so a crowded day scrolls
      sideways in .schedule-wrap instead of squeezing columns illegible. */
-  min-width: calc(12px + (var(--stage-count, 5) + var(--flow-count, 0)) * (var(--stage-col-min, 76px) + var(--col-gap, 20px)));
+  min-width: calc(12px + (var(--stage-count, 5) + var(--flow-count, 0)) * (var(--stage-col-min, 84px) + var(--col-gap, 20px)));
   grid-auto-rows: minmax(36px, auto);
   column-gap: var(--col-gap, 20px);
   row-gap: var(--space-2);
@@ -830,8 +834,22 @@ button.brand-title-option:hover {
   text-transform: uppercase;
   padding: var(--space-1) var(--space-1);
   line-height: 1.15;
+  flex-wrap: wrap;
+  /* Wrapped lines sit together on the bottom edge, so every name ends just
+     above its column; the default stretch spreads them over the row's
+     height when a neighbour has more lines. */
+  align-items: flex-end;
+  align-content: flex-end;
+  column-gap: 0.3em;
+  min-width: 0;
   /* Stickiness comes from the .day-header-bar wrapper around this row, not
      this element — see the comment there. */
+}
+.stage-header-word {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .stage-header--tba {
   color: var(--ink-soft);
@@ -1918,7 +1936,8 @@ input[type="text"].is-tight {
      step with the body it's mirroring via scroll sync. */
   .day-header-bar-row--timed {
     grid-template-columns: 16px repeat(var(--stage-count, 5), minmax(0, 1fr));
-    min-width: calc(16px + var(--stage-count, 5) * 68px);
+    --stage-col-min: 68px;
+    min-width: calc(16px + var(--stage-count, 5) * var(--stage-col-min));
     column-gap: var(--space-0-5);
   }
   .day-header-bar-row--lineup {
@@ -1926,8 +1945,16 @@ input[type="text"].is-tight {
       4px
       repeat(var(--stage-count, 5), minmax(0, 1fr))
       repeat(var(--flow-count, 0), minmax(0, 1fr));
-    min-width: calc(4px + (var(--stage-count, 5) + var(--flow-count, 0)) * 68px);
+    --stage-col-min: 68px;
+    min-width: calc(4px + (var(--stage-count, 5) + var(--flow-count, 0)) * var(--stage-col-min));
     column-gap: var(--space-0-5);
+  }
+  /* More stages than a phone fits: the day scrolls sideways regardless, so
+     give each column a little more room for its stage name. */
+  .schedule-grid.is-crowded,
+  .lineup-grid.is-crowded,
+  .day-header-bar-row.is-crowded {
+    --stage-col-min: 76px;
   }
 
   .lineup-flow {

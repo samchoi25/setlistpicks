@@ -299,7 +299,6 @@ button.brand-title-option:hover {
   font-size: 28px;
   color: var(--ink-soft);
 }
-.day-header-bar,
 .time-axis-backdrop,
 .time-label {
   background: var(--bg);
@@ -307,6 +306,10 @@ button.brand-title-option:hover {
 .stage-header {
   font-size: 10.5px;
   letter-spacing: 0.1em;
+}
+/* A crowded day's columns are at their floor; wide tracking cuts names short. */
+.day-header-bar-row.is-crowded .stage-header {
+  letter-spacing: 0.03em;
 }
 .time-label {
   font-family: var(--font-mono);
@@ -500,6 +503,12 @@ input[type='text'] {
 }
 
 @media (max-width: 640px) {
+  /* Phone columns are ~70px: the desktop size and tracking would cut most
+     stage names short. */
+  .stage-header {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
   .brand-logo-btn,
   div.brand-logo:not(:has(img)) {
     white-space: nowrap;

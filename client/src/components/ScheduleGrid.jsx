@@ -61,12 +61,18 @@ function makeVoteProps({ myVotes, perArtistRaw, checkIns, memberKey, memberDispl
  * .schedule-wrap's scrollLeft onto this row's transform on every scroll so
  * the labels still track their columns sideways.
  */
+// A day with more stages than a phone fits scrolls sideways anyway, so its
+// columns can afford a wider floor that leaves room for the stage names.
+function crowdedClass(stages) {
+  return stages.length > 5 ? ' is-crowded' : '';
+}
+
 function HeaderBar({ variant, stages, flowColumns, colGap, headerRowRef }) {
   return (
     <div className="day-header-bar">
       <div
         ref={headerRowRef}
-        className={`day-header-bar-row day-header-bar-row--${variant}`}
+        className={`day-header-bar-row day-header-bar-row--${variant}${crowdedClass(stages)}`}
         style={{ '--stage-count': stages.length, '--flow-count': flowColumns, '--col-gap': colGap }}
       >
         {stages.map((stage) => (
@@ -75,8 +81,13 @@ function HeaderBar({ variant, stages, flowColumns, colGap, headerRowRef }) {
           // both — so the label reads the stage's -header token (or a
           // festival's own headerColor). See stageHeaderColor.
           <div key={stage.id} className="stage-header" data-stage={stage.id}
-            style={{ gridColumn: stage.col, color: stageHeaderColor(stage) }}>
-            {stage.name}
+            style={{ gridColumn: stage.col, color: stageHeaderColor(stage) }}
+            title={stage.name}>
+            {/* One span per word, so a word too long for its column is cut
+                with an ellipsis instead of running into the next stage. */}
+            {stage.name.split(/\s+/).map((word, i) => (
+              <span key={i} className="stage-header-word">{word}</span>
+            ))}
           </div>
         ))}
         {flowColumns > 0 && (
@@ -99,7 +110,7 @@ function TimedDayBody({ festival, day, stages, daySets, stageById, voteProps }) 
     // --stage-count drives the column template, so the grid widens to
     // whatever this day's stage list holds.
     <div
-      className="schedule-grid"
+      className={`schedule-grid${crowdedClass(stages)}`}
       style={{
         '--stage-count': stages.length,
         '--total-slots': TOTAL_SLOTS,
@@ -139,7 +150,7 @@ function TimedDayBody({ festival, day, stages, daySets, stageById, voteProps }) 
 function StagedLineupBody({ stages, staged, unstaged, flowColumns, stageById, voteProps }) {
   return (
     <div
-      className="lineup-grid"
+      className={`lineup-grid${crowdedClass(stages)}`}
       style={{
         '--stage-count': stages.length,
         '--flow-count': flowColumns,
