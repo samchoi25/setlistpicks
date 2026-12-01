@@ -491,24 +491,6 @@ button.brand-title-option:hover {
   border-radius: var(--radius-sm);
 }
 
-/* Mobile Safari paints page content in the strip above the layout viewport
-   (behind the status bar / top toolbar), so tiles scrolling up past the
-   sticky .day-heading stay visible above it. A fixed, page-coloured buffer
-   parked just above the viewport's top edge hides that strip. It lives on
-   body rather than as a ::before on .day-heading because the heading's
-   pseudo would also cover the previous day's grid whenever it isn't stuck. */
-body::after {
-  content: '';
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  height: 600px;
-  background: var(--bg);
-  z-index: calc(var(--z-sticky) + 2);
-  pointer-events: none;
-}
-
 /* ─── Day heading ────────────────────────────────────────────────────── */
 .day-heading {
   display: flex;
